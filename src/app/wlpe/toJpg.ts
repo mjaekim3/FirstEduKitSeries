@@ -42,11 +42,11 @@ export async function pdfToJpg(pdf: ArrayBuffer, DPI = 300): Promise<Blob> {
   return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error("JPG 변환 실패"))), "image/jpeg", 0.92));
 }
 
-// 구글이 동시에 많이 받으면 거절하므로 한 번에 3개까지만 받음
+// 구글은 짧은 시간에 내보내기가 몰리면 거절(429)하므로 한 번에 1개씩 받음
 let active = 0;
 const queue: (() => void)[] = [];
 async function limited<T>(fn: () => Promise<T>): Promise<T> {
-  if (active >= 3) await new Promise<void>(r => queue.push(r));
+  if (active >= 1) await new Promise<void>(r => queue.push(r));
   active++;
   try { return await fn(); } finally { active--; queue.shift()?.(); }
 }
@@ -58,8 +58,8 @@ async function download(gid: string): Promise<ArrayBuffer> {
     const r = await limited(() => fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`));
     const b = r.ok ? await r.arrayBuffer() : null;
     if (b && isPdf(b)) return b;
-    if (i >= 3) throw new Error(`PDF 가져오기 실패 (${r.status}) — 잠시 후 다시 눌러 주세요`);
-    await new Promise(res => setTimeout(res, 1000 * 2 ** i)); // 1초, 2초, 4초 뒤 재시도
+    if (i >= 4) throw new Error(`PDF 가져오기 실패 (${r.status}) — 1분 뒤 다시 눌러 주세요`);
+    await new Promise(res => setTimeout(res, [5, 10, 20, 30][i] * 1000)); // 구글 제한이 풀릴 때까지 기다렸다 재시도
   }
 }
 
