@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { getProfile, notifyAdmin, sbHeaders, sbTable } from "@/lib/profile"
 import { School, fromKakao, neisByCode, upsertSchool } from "@/lib/schools"
-import { HIFS_DEPTS, HIFS_GRADES, HIFS_SUBJECTS, HIFS_DUTIES, adminOnly, hifsSummary, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject, otherSummary } from "@/lib/hifs"
+import { HIFS_DEPTS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECTS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, hifsSummary, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject, otherSummary } from "@/lib/hifs"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
@@ -27,17 +27,20 @@ export async function POST(req: NextRequest) {
   if (b.affiliation === "hifs") {
     const name = str(b.name, 40)
     const departments = (Array.isArray(b.departments) ? b.departments : []).filter((d: unknown) => HIFS_DEPTS.includes(d as string))
-    const grade = departments.includes("학년부") ? Number(b.grade) : null
+    const grades = departments.includes("학년부") ? (Array.isArray(b.grades) ? b.grades.map(Number).filter((g: number) => HIFS_GRADES.includes(g)) : []) : []
     const admin = adminOnly(departments)
     const duty = admin ? null : HIFS_DUTIES.includes(b.duty) ? b.duty : ""
-    const homeroom = admin ? null : typeof b.homeroom === "boolean" ? b.homeroom : undefined
+    const homeroom_role = admin ? null : HOMEROOM_ROLES.includes(b.homeroom_role) ? b.homeroom_role : ""
+    const cg = Number(b.class_grade), cn = Number(b.class_no)
+    const class_room = homeroom_role === "담임" || homeroom_role === "부담임" ? (HIFS_GRADES.includes(cg) && HIFS_CLASSES.includes(cn) ? `${cg}-${cn}` : "") : null
     const subjects = admin ? [] : (Array.isArray(b.subjects) ? b.subjects : [])
       .map((x: unknown) => (x === "기타" ? (str(b.subjects_etc, 40) ? `기타: ${str(b.subjects_etc, 40)}` : "") : x))
-      .filter((x: unknown) => typeof x === "string" && (HIFS_SUBJECTS.includes(x) || x.startsWith("기타: ")))
-    if (!name || !departments.length || (grade !== null && !HIFS_GRADES.includes(grade)) || duty === "" || homeroom === undefined || (!admin && !subjects.length))
+      .filter((x: unknown) => typeof x === "string" && ((HIFS_SUBJECTS.includes(x) && x !== "기타") || x.startsWith("기타: ")))
+    if (!name || !departments.length || (departments.includes("학년부") && !grades.length) || duty === "" || homeroom_role === "" || class_room === "" || (!admin && !subjects.length))
       return NextResponse.json({ error: "모든 칸을 채워 주세요" }, { status: 400 })
-    const h = { departments, grade, duty, homeroom: homeroom ?? null, subjects }
-    row = { affiliation: "hifs", name, ...h, teacher_type: null, subject: hifsSummary(h), school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null, school_code: "HIFS", region: "경기도" }
+    const h = { departments, grades, duty, homeroom_role, class_room, subjects }
+    row = { affiliation: "hifs", name, ...h, grade: grades[0] ?? null, homeroom: homeroom_role == null ? null : homeroom_role === "담임",
+      teacher_type: null, subject: hifsSummary(h), school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null, school_code: "HIFS", region: "경기도" }
   } else if (b.affiliation === "other") {
     const school = str(b.school), type = str(b.school_type), position = str(b.position), referral = str(b.referral)
     const levels = Array.isArray(b.levels) ? b.levels.filter((l: unknown) => LEVELS.includes(l as string)) : []
@@ -63,7 +66,7 @@ export async function POST(req: NextRequest) {
     else if (code) sc = await neisByCode(code)
     if (sc) await upsertSchool(sc)
     const o = { position, teacher_type, duty: odut, homeroom: ohome ?? null, subjects: osubs }
-    row = { affiliation: "other", name: null, departments: null, grade: null, ...o, subject: otherSummary(o), school, school_type: type, levels, referral,
+    row = { affiliation: "other", name: null, departments: null, grade: null, grades: null, homeroom_role: null, class_room: null, ...o, subject: otherSummary(o), school, school_type: type, levels, referral,
       school_code: sc?.code ?? null, region: sc?.region ?? null }
   } else return NextResponse.json({ error: "소속을 골라 주세요" }, { status: 400 })
 
