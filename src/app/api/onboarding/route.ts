@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { getProfile, notifyAdmin, sbHeaders, sbTable } from "@/lib/profile"
 import { School, fromKakao, neisByCode, upsertSchool } from "@/lib/schools"
+import { HIFS_DEPTS, HIFS_GRADES, HIFS_SUBJECTS, HIFS_DUTIES, adminOnly, hifsSummary } from "@/lib/hifs"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
@@ -26,8 +27,18 @@ export async function POST(req: NextRequest) {
   let row: Record<string, unknown>
   if (b.affiliation === "hifs") {
     const name = str(b.name, 40)
-    if (!name || !subject) return NextResponse.json({ error: "이름과 담당을 적어 주세요" }, { status: 400 })
-    row = { affiliation: "hifs", name, subject, school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null, school_code: "HIFS", region: "경기도" }
+    const departments = (Array.isArray(b.departments) ? b.departments : []).filter((d: unknown) => HIFS_DEPTS.includes(d as string))
+    const grade = departments.includes("학년부") ? Number(b.grade) : null
+    const admin = adminOnly(departments)
+    const duty = admin ? null : HIFS_DUTIES.includes(b.duty) ? b.duty : ""
+    const homeroom = admin ? null : typeof b.homeroom === "boolean" ? b.homeroom : undefined
+    const subjects = admin ? [] : (Array.isArray(b.subjects) ? b.subjects : [])
+      .map((x: unknown) => (x === "기타" ? (str(b.subjects_etc, 40) ? `기타: ${str(b.subjects_etc, 40)}` : "") : x))
+      .filter((x: unknown) => typeof x === "string" && (HIFS_SUBJECTS.includes(x) || x.startsWith("기타: ")))
+    if (!name || !departments.length || (grade !== null && !HIFS_GRADES.includes(grade)) || duty === "" || homeroom === undefined || (!admin && !subjects.length))
+      return NextResponse.json({ error: "모든 칸을 채워 주세요" }, { status: 400 })
+    const h = { departments, grade, duty, homeroom: homeroom ?? null, subjects }
+    row = { affiliation: "hifs", name, ...h, subject: hifsSummary(h), school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null, school_code: "HIFS", region: "경기도" }
   } else if (b.affiliation === "other") {
     const school = str(b.school), type = str(b.school_type), position = str(b.position), referral = str(b.referral)
     const levels = Array.isArray(b.levels) ? b.levels.filter((l: unknown) => LEVELS.includes(l as string)) : []
@@ -40,7 +51,7 @@ export async function POST(req: NextRequest) {
     if (code.startsWith("kakao:") && b.school_info) sc = { ...fromKakao({}), ...sanitize(b.school_info), code, source: "kakao" }
     else if (code) sc = await neisByCode(code)
     if (sc) await upsertSchool(sc)
-    row = { affiliation: "other", name: null, school, school_type: type, levels, subject, position, referral,
+    row = { affiliation: "other", name: null, departments: null, grade: null, duty: null, homeroom: null, subjects: null, school, school_type: type, levels, subject, position, referral,
       school_code: sc?.code ?? null, region: sc?.region ?? null }
   } else return NextResponse.json({ error: "소속을 골라 주세요" }, { status: 400 })
 
@@ -53,7 +64,7 @@ export async function POST(req: NextRequest) {
 
   // 새로 HIFS 교사 승인을 요청한 경우에만 관리자에게 메일
   if (row.affiliation === "hifs" && !(before?.affiliation === "hifs" && before.approved)) {
-    const who = `${esc(row.name as string)} / ${esc(subject)}`
+    const who = `${esc(row.name as string)} / ${esc(row.subject as string)}`
     await notifyAdmin(`[FEK] HIFS 승인 요청: ${row.name}`,
       `<p><b>${who}</b> (${esc(email)}) 님이 HIFS 교사 승인을 기다리고 있어요.</p>
 <p><a href="https://supabase.com/dashboard/project/pukympuccioavfwlqioj/editor">Supabase에서 승인하기</a> → approved_users → approved를 TRUE로</p>`)
