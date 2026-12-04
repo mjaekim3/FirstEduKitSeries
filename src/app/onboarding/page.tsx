@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react"
-import { HIFS_DEPTS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECTS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject } from "@/lib/hifs"
+import { HIFS_DEPT_GROUPS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECT_ITEMS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject } from "@/lib/hifs"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
@@ -12,12 +12,30 @@ const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "bor
 // 렌더 바깥에 둬야 입력할 때마다 칸이 다시 만들어져 포커스가 풀리지 않음
 function Field({ label, need, children }: { label: string; need?: boolean; children: React.ReactNode }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-2 border-t border-gray-100 pt-4">
       <div className="text-sm font-medium text-gray-700">{label}{need && <span className="text-red-500"> *</span>}</div>
       {children}
     </div>
   )
 }
+// 크기가 같은 칸으로 나열 (긴 이름도 줄이 맞게)
+function Tiles({ items, value, onChange, cols = 3 }: { items: { v: string; sub?: string }[]; value: string[]; onChange: (v: string[]) => void; cols?: 2 | 3 }) {
+  return (
+    <div className={`grid gap-2 ${cols === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"}`}>
+      {items.map(({ v, sub }) => {
+        const on = value.includes(v)
+        return (
+          <button key={v} type="button" onClick={() => onChange(on ? value.filter(x => x !== v) : [...value, v])}
+            className={`rounded-lg border px-3 py-2 text-left text-sm leading-tight ${on ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-gray-200 text-gray-700 hover:bg-gray-50"}`}>
+            <div className="font-medium">{v}</div>
+            {sub && <div className="text-xs text-gray-400">{sub}</div>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Chips({ list, value, multi, onChange }: { list: string[]; value: string | string[]; multi?: boolean; onChange: (v: string | string[]) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -77,7 +95,7 @@ export default function Onboarding() {
 
   return (
     <div className="min-h-screen flex items-start justify-center bg-gray-50 px-4 py-12">
-      <div className="w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow-md">
+      <div className="w-full max-w-md sm:max-w-xl space-y-5 rounded-2xl bg-white p-6 sm:p-8 shadow-md">
         <div>
           <h1 className="text-lg font-bold text-gray-800">처음 오셨네요! 소속을 알려 주세요</h1>
           <p className="text-sm text-gray-500">한 번만 물어볼게요.</p>
@@ -96,7 +114,12 @@ export default function Onboarding() {
         {aff === "hifs" && <>
           <Field label="이름" need><input className={input} value={f.name} onChange={e => set("name", e.target.value)} placeholder="홍길동" /></Field>
           <Field label="부서 (여러 개 가능)" need>
-            <Chips list={HIFS_DEPTS} value={f.departments} multi onChange={v => set("departments", v)} />
+            {HIFS_DEPT_GROUPS.map(g => (
+              <div key={g.title}>
+                <div className="pb-1 text-xs text-gray-400">{g.title}</div>
+                <Tiles items={g.items.map(v => ({ v }))} value={f.departments} onChange={v => set("departments", v)} />
+              </div>
+            ))}
             {f.departments.includes("학년부") && (
               <div className="pt-2"><div className="pb-1 text-xs text-gray-500">학년 (여러 개 가능)</div>
                 <Chips list={HIFS_GRADES.map(g => `${g}학년`)} value={f.grades} multi onChange={v => set("grades", v)} /></div>
@@ -119,7 +142,7 @@ export default function Onboarding() {
               )}
             </Field>
             <Field label="교과목 (여러 개 가능)" need>
-              <Chips list={HIFS_SUBJECTS} value={f.subjects} multi onChange={v => set("subjects", v)} />
+              <Tiles items={HIFS_SUBJECT_ITEMS} value={f.subjects} onChange={v => set("subjects", v)} cols={2} />
               {f.subjects.includes("기타") && <input className={`${input} mt-2`} value={f.subjects_etc} onChange={e => set("subjects_etc", e.target.value)} placeholder="직접 적어 주세요" />}
             </Field>
           </>}

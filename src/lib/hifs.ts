@@ -1,13 +1,22 @@
 // HIFS 조직 정보 (2026 업무분장표 기준). 바뀌면 여기만 고치면 됨
-export const HIFS_DEPTS = ["관리자", "교무연구부", "인성부", "입학창의부", "학년부", "원어민 강사 (Native)", "시간강사", "보건·영양", "행정실", "HIFS English"]
+export const HIFS_DEPT_GROUPS = [
+  { title: "교원", items: ["교무연구부", "인성부", "입학창의부", "학년부", "원어민 강사 (Native)", "시간강사"] },
+  { title: "관리·지원", items: ["관리자", "보건·영양", "행정실", "HIFS English"] },
+]
+export const HIFS_DEPTS = HIFS_DEPT_GROUPS.flatMap(g => g.items)
 export const HIFS_GRADES = [1, 2, 3, 4, 5, 6]
 export const HIFS_CLASSES = [1, 2, 3, 4, 5, 6]
-// 수업 이름 · 일반 과목 이름을 같이 보여줌
-export const HIFS_SUBJECTS = [
-  "리만과 러셀 (수학)", "한국문학 및 문화의 이해 (국어)", "세계문학 및 문화의 이해 (Close Reading)", "인간과 자연 (과학)",
-  "세계와 시민 (사회)", "몸과 움직임 (체육)", "사회정서교육 (SEL)", "음악과 소통 (음악)", "창작과 예술 (미술)",
-  "글로벌 사고와 표현 (Writing Workshop)", "중국어", "스페인어", "기타",
+// 수업 이름(저장값) + 일반 이름(작은 글씨)
+export const HIFS_SUBJECT_ITEMS = [
+  { v: "리만과 러셀", sub: "수학" }, { v: "한국문학 및 문화의 이해", sub: "국어" },
+  { v: "세계문학 및 문화의 이해", sub: "Close Reading" }, { v: "글로벌 사고와 표현", sub: "Writing Workshop" },
+  { v: "인간과 자연", sub: "과학" }, { v: "세계와 시민", sub: "사회" },
+  { v: "몸과 움직임", sub: "체육" }, { v: "사회정서교육", sub: "SEL" },
+  { v: "음악과 소통", sub: "음악" }, { v: "창작과 예술", sub: "미술" },
+  { v: "중국어", sub: "제2외국어" }, { v: "스페인어", sub: "제2외국어" },
+  { v: "기타", sub: "직접 입력" },
 ]
+export const HIFS_SUBJECTS = HIFS_SUBJECT_ITEMS.map(x => x.v)
 export const HIFS_DUTIES = ["부장", "기획", "부원"]
 export const HOMEROOM_ROLES = ["담임", "부담임", "없음"]
 // 수업·담임이 없는 부서만 고른 경우엔 직책·담임·과목을 묻지 않음
