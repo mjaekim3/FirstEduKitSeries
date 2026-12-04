@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { PDFDocument } from "pdf-lib";
 
 let cachedToken: { token: string; exp: number } | null = null;
 
@@ -42,6 +43,26 @@ async function getAccessToken(): Promise<string> {
   return data.access_token;
 }
 
+// 시트의 행·열 크기로 내용 높이를 계산해 PDF 아래 빈 공간을 잘라냄 (이미지 처리 없음)
+async function cropPdf(buf: ArrayBuffer, name: string, headers: Record<string, string>) {
+  const range = encodeURIComponent(`'${name}'!A1:F22`);
+  const meta = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${DEFAULT_SID}?ranges=${range}&fields=sheets.data(rowMetadata.pixelSize,columnMetadata.pixelSize)`,
+    { headers }
+  ).then(r => r.json());
+  const d = meta.sheets?.[0]?.data?.[0];
+  if (!d) return new Uint8Array(buf);
+  const sum = (a: { pixelSize?: number }[]) => a.reduce((t, x) => t + (x.pixelSize || 0), 0);
+  const ratio = sum(d.rowMetadata) / sum(d.columnMetadata);
+  const doc = await PDFDocument.load(buf);
+  const page = doc.getPage(0);
+  const { width: W, height: H } = page.getSize();
+  const MARGIN = 18, PAD = 14; // 0.25in 여백, 아래 14pt
+  const h = Math.min(H, MARGIN + (W - 2 * MARGIN) * ratio + PAD);
+  page.setMediaBox(0, H - h, W, h);
+  return doc.save();
+}
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const action = searchParams.get("action");
@@ -75,8 +96,10 @@ export async function GET(req: NextRequest) {
         `https://docs.google.com/spreadsheets/d/${DEFAULT_SID}/export?format=pdf&gid=${gid}&portrait=true&size=A4&scale=4&gridlines=false&r1=0&c1=0&r2=22&c2=6&fitw=true&top_margin=0.25&bottom_margin=0.00&left_margin=0.25&right_margin=0.25`,
         { headers }
       );
-      const pdf = await res.arrayBuffer();
-      return new NextResponse(pdf, {
+      const name = searchParams.get("name");
+      const raw = await res.arrayBuffer();
+      const pdf = name ? await cropPdf(raw, name, headers) : new Uint8Array(raw);
+      return new NextResponse(Buffer.from(pdf), {
         headers: { "Content-Type": "application/pdf" },
       });
     }
