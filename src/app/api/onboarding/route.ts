@@ -13,18 +13,19 @@ export async function POST(req: NextRequest) {
   const b = await req.json().catch(() => ({}))
   if (!b.consent) return NextResponse.json({ error: "개인정보 수집에 동의해 주세요" }, { status: 400 })
 
-  const common = { subject: str(b.subject) || null, position: str(b.position) || null, referral: str(b.referral) || null }
+  const subject = str(b.subject)
   let row: Record<string, unknown>
   if (b.affiliation === "hifs") {
     const name = str(b.name, 40)
-    if (!name) return NextResponse.json({ error: "이름을 적어 주세요" }, { status: 400 })
-    row = { affiliation: "hifs", name, school: "HIFS", school_type: "대안학교", levels: null, ...common }
+    if (!name || !subject) return NextResponse.json({ error: "이름과 담당을 적어 주세요" }, { status: 400 })
+    row = { affiliation: "hifs", name, subject, school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null }
   } else if (b.affiliation === "other") {
-    const school = str(b.school), type = str(b.school_type)
+    const school = str(b.school), type = str(b.school_type), position = str(b.position), referral = str(b.referral)
     const levels = Array.isArray(b.levels) ? b.levels.filter((l: unknown) => LEVELS.includes(l as string)) : []
-    if (!school || !SCHOOL_TYPES.includes(type) || !levels.length)
-      return NextResponse.json({ error: "학교 이름, 학교 유형, 학교급을 채워 주세요" }, { status: 400 })
-    row = { affiliation: "other", name: str(b.name, 40) || null, school, school_type: type, levels, ...common }
+    const okType = SCHOOL_TYPES.includes(type) && type !== "기타" || type.startsWith("기타: ")
+    if (!school || !okType || !levels.length || !subject || !position || !referral)
+      return NextResponse.json({ error: "모든 칸을 채워 주세요 (기타는 직접 적어 주세요)" }, { status: 400 })
+    row = { affiliation: "other", name: null, school, school_type: type, levels, subject, position, referral }
   } else return NextResponse.json({ error: "소속을 골라 주세요" }, { status: 400 })
 
   const before = await getProfile(email)
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
 
   // 새로 HIFS 교사 승인을 요청한 경우에만 관리자에게 메일
   if (row.affiliation === "hifs" && !(before?.affiliation === "hifs" && before.approved)) {
-    const who = `${esc(row.name as string)}${common.subject ? ` / ${esc(common.subject)}` : ""}${common.position ? ` / ${esc(common.position)}` : ""}`
+    const who = `${esc(row.name as string)} / ${esc(subject)}`
     await notifyAdmin(`[FEK] HIFS 승인 요청: ${row.name}`,
       `<p><b>${who}</b> (${esc(email)}) 님이 HIFS 교사 승인을 기다리고 있어요.</p>
 <p><a href="https://supabase.com/dashboard/project/pukympuccioavfwlqioj/editor">Supabase에서 승인하기</a> → approved_users → approved를 TRUE로</p>`)

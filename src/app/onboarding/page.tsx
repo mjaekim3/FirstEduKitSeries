@@ -32,14 +32,20 @@ function Chips({ list, value, multi, onChange }: { list: string[]; value: string
 
 export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
-  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", consent: false })
+  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", consent: false })
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState(false)
   const set = (k: string, v: unknown) => setF(p => ({ ...p, [k]: v }))
 
+  // "기타"를 고르면 직접 적는 칸
+  const etc = (v: string, k: string) => v === "기타" && (
+    <input className={`${input} mt-2`} value={(f as Record<string, unknown>)[k] as string} onChange={e => set(k, e.target.value)} placeholder="직접 적어 주세요" />
+  )
+  const withEtc = (v: string, t: string) => (v === "기타" ? (t.trim() ? `기타: ${t.trim()}` : "") : v)
+
   const submit = async () => {
     setBusy(true); setErr("")
-    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f }) })
+    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, school_type: withEtc(f.school_type, f.school_type_etc), position: withEtc(f.position, f.position_etc), referral: withEtc(f.referral, f.referral_etc) }) })
     const d = await r.json().catch(() => ({}))
     if (r.ok) location.href = "/"
     else { setErr(d.error || "저장하지 못했어요"); setBusy(false) }
@@ -65,19 +71,19 @@ export default function Onboarding() {
 
         {aff === "hifs" && <>
           <Field label="이름" need><input className={input} value={f.name} onChange={e => set("name", e.target.value)} placeholder="홍길동" /></Field>
-          <Field label="담당 (학년·과목)"><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 2학년 담임, 체육" /></Field>
+          <Field label="담당 (학년·과목)" need><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 2학년 담임, 체육" /></Field>
         </>}
 
         {aff === "other" && <>
           <Field label="학교 이름" need><input className={input} value={f.school} onChange={e => set("school", e.target.value)} placeholder="예: ○○중학교" /></Field>
-          <Field label="학교 유형" need><Chips list={SCHOOL_TYPES} value={f.school_type} onChange={v => set("school_type", v)} /></Field>
+          <Field label="학교 유형" need><Chips list={SCHOOL_TYPES} value={f.school_type} onChange={v => set("school_type", v)} />{etc(f.school_type, "school_type_etc")}</Field>
           <Field label="학교급 (여러 개 가능)" need><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></Field>
-          <Field label="담당 과목"><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 체육" /></Field>
+          <Field label="담당 과목" need><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 체육" /></Field>
+          <Field label="역할" need><Chips list={POSITIONS} value={f.position} onChange={v => set("position", v)} />{etc(f.position, "position_etc")}</Field>
+          <Field label="어떻게 알게 되셨어요?" need><Chips list={REFERRALS} value={f.referral} onChange={v => set("referral", v)} />{etc(f.referral, "referral_etc")}</Field>
         </>}
 
         {aff && <>
-          <Field label="역할"><Chips list={POSITIONS} value={f.position} onChange={v => set("position", v)} /></Field>
-          <Field label="어떻게 알게 되셨어요?"><Chips list={REFERRALS} value={f.referral} onChange={v => set("referral", v)} /></Field>
           <label className="flex items-start gap-2 text-xs text-gray-600">
             <input type="checkbox" className="mt-0.5" checked={f.consent} onChange={e => set("consent", e.target.checked)} />
             <span>(필수) 서비스 운영·개선과 이용 통계를 위해 이메일과 위 정보를 수집하는 데 동의합니다. 탈퇴를 요청하면 지체 없이 삭제합니다.</span>
