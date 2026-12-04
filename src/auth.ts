@@ -18,6 +18,25 @@ async function isApproved(email: string) {
   } catch { return false }
 }
 
+// 새 사용자 승인 요청 메일 (Resend). 실패해도 로그인은 진행
+async function notifyNewUser(email: string) {
+  const key = process.env.RESEND_API_KEY
+  if (!key) return
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "FirstEduKitSeries <onboarding@resend.dev>",
+        to: process.env.ADMIN_EMAIL || "mjae.kim3@gmail.com",
+        subject: `[FEK] 승인 요청: ${email}`,
+        html: `<p><b>${email}</b> 님이 처음 로그인해서 승인을 기다리고 있어요.</p>
+<p><a href="https://supabase.com/dashboard/project/pukympuccioavfwlqioj/editor">Supabase에서 승인하기</a> → approved_users → approved를 TRUE로</p>`,
+      }),
+    })
+  } catch {}
+}
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Google({
@@ -31,11 +50,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // 첫 로그인 시 approved_users에 등록 (실패해도 로그인은 진행)
       if (SB_URL && SB_KEY) {
         try {
-          await fetch(`${SB_URL}/rest/v1/approved_users?on_conflict=email`, {
+          const r = await fetch(`${SB_URL}/rest/v1/approved_users?on_conflict=email`, {
             method: "POST",
-            headers: { ...sbHeaders, Prefer: "resolution=ignore-duplicates" },
+            headers: { ...sbHeaders, Prefer: "resolution=ignore-duplicates,return=representation" },
             body: JSON.stringify([{ email: user.email }]),
           })
+          // 처음 등록된 사람이면 (이미 있으면 빈 배열) 관리자에게 메일 알림
+          const added = r.ok ? await r.json() : []
+          if (added.length) await notifyNewUser(user.email)
         } catch {}
       }
       return true
