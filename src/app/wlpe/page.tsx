@@ -1,8 +1,13 @@
 "use client";
 import { useState } from "react";
+import { fetchJpg as fetchJpgNew } from "./toJpg";
+
+const API = "https://firstedukitseries.onrender.com";
+const isNew = () => typeof window !== "undefined" && new URLSearchParams(location.search).has("new");
+const fetchJpg = async (gid: string) =>
+  isNew() ? fetchJpgNew(gid) : (await fetch(`${API}/export?gid=${encodeURIComponent(gid)}`)).blob();
 
 const SHEET_RE = /\((.+?)\)\s+(\d+-\d+)/;
-const API = "https://firstedukitseries.onrender.com";
 
 type Sheet = { name: string; gid: string };
 type Target = { name: string; gid: string; classKey: string; weekLabel: string };
@@ -40,7 +45,7 @@ export default function WLPEPage() {
     setLoading(true); setError("");
     setProgress({ current: 0, total: 1, label: "시트 목록 조회 중..." });
     try {
-      const res = await fetch(`${API}/sheets`);
+      const res = await fetch(isNew() ? `/api/sheets?action=list` : `${API}/sheets`);
       const data = await res.json();
       setSheets(data.sheets);
       setWeeks(data.weeks);
@@ -54,9 +59,7 @@ export default function WLPEPage() {
   const loadPreview = async (t: Target) => {
     setPrevLoading(p => ({ ...p, [t.gid]: true }));
     try {
-      const q = new URLSearchParams({ gid: t.gid });
-      const res = await fetch(`${API}/export?${q}`);
-      const blob = await res.blob();
+      const blob = await fetchJpg(t.gid);
       setPreviews(p => ({ ...p, [t.gid]: URL.createObjectURL(blob) }));
     } catch (e: any) { setError(e.message); }
     finally { setPrevLoading(p => ({ ...p, [t.gid]: false })); }
@@ -67,18 +70,21 @@ export default function WLPEPage() {
     if (!ts.length) return;
     setProgress({ current: 0, total: ts.length, label: "ZIP 생성 중..." });
     try {
-      const gids = ts.map(t => t.gid).join(",");
-      const names = ts.map(t => `${t.classKey}_${t.weekLabel}`).join(",");
-      // 진행 시뮬레이션 (서버가 한 번에 응답하므로)
-      let fake = 0;
-      const timer = setInterval(() => {
-        fake = Math.min(fake + 1, ts.length - 1);
-        setProgress({ current: fake, total: ts.length, label: `PDF 변환 중... (${fake}/${ts.length})` });
-      }, 600);
-      const res = await fetch(`${API}/export-all?gids=${encodeURIComponent(gids)}&names=${encodeURIComponent(names)}`);
-      clearInterval(timer);
+      const { default: JSZip } = await import("jszip");
+      const zip = new JSZip();
+      let done = 0, next = 0;
+      // 3개씩 동시에 받아서 브라우저에서 JPG로 변환
+      const worker = async () => {
+        while (next < ts.length) {
+          const t = ts[next++];
+          zip.file(`${t.classKey}_${t.weekLabel}.jpg`, await fetchJpg(t.gid));
+          done++;
+          setProgress({ current: done, total: ts.length, label: `JPG 변환 중... (${done}/${ts.length})` });
+        }
+      };
+      await Promise.all([worker(), worker(), worker()]);
       setProgress({ current: ts.length, total: ts.length, label: "다운로드 준비 중..." });
-      const blob = await res.blob();
+      const blob = await zip.generateAsync({ type: "blob" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `주간계획서_${week}.zip`;
