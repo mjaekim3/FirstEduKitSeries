@@ -76,7 +76,7 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+    <div className="min-h-screen flex items-start justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-md space-y-5 rounded-2xl bg-white p-8 shadow-md">
         <div>
           <h1 className="text-lg font-bold text-gray-800">처음 오셨네요! 소속을 알려 주세요</h1>
