@@ -1,5 +1,5 @@
 // HIFS 조직 정보 (부서·학년·교과목). 바뀌면 여기만 고치면 됨
-export const HIFS_DEPTS = ["관리자", "학년부", "인성부", "입학창의부", "교무연구부"]
+export const HIFS_DEPTS = ["관리자", "학년부", "인성부", "입학창의부", "교무연구부", "원어민 강사 (Native)"]
 export const HIFS_GRADES = [1, 2, 3, 4, 5, 6]
 export const HIFS_SUBJECTS = [
   "리만과 러셀", "한국문학 및 문화의 이해", "세계문학 및 문화의 이해", "인간과 자연", "세계와 시민",
