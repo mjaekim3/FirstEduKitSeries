@@ -84,7 +84,7 @@ export default function Onboarding() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          {([["hifs", "🏫 HIFS 교사", "모든 앱 (승인 후)"], ["other", "🙋 그 외", "레슨플랜 조립기"]] as const).map(([v, t, s]) => (
+          {([["hifs", "🏫 HIFS 교사", "모든 앱 (승인 후 이용)"], ["other", "🙋 HIFS 외 교사", "공개 앱 바로 이용"]] as const).map(([v, t, s]) => (
             <button key={v} type="button" onClick={() => setAff(v)}
               className={`rounded-xl border-2 p-4 text-left ${aff === v ? "border-emerald-600 bg-emerald-50" : "border-gray-200 hover:border-gray-300"}`}>
               <div className="font-semibold text-gray-800">{t}</div>
