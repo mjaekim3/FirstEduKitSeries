@@ -35,7 +35,7 @@ export default function WLPEPage() {
   const [error, setError] = useState("");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [prevLoading, setPrevLoading] = useState<Record<string, boolean>>({});
-  const [current, setCurrent] = useState("");
+  const [started, setStarted] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<{ current: number; total: number; label: string } | null>(null);
 
   const toggleGrade = (g: string) =>
@@ -52,7 +52,7 @@ export default function WLPEPage() {
       setWeeks(data.weeks);
       setWeek(data.weeks[0] || "");
       setProgress({ current: 1, total: 1, label: "조회 완료!" });
-      setTimeout(() => setProgress(null), 1500);
+      setTimeout(() => setProgress(p => (p?.label === "조회 완료!" ? null : p)), 1500);
     } catch (e: any) { setError(e.message); setProgress(null); }
     finally { setLoading(false); }
   };
@@ -105,7 +105,7 @@ export default function WLPEPage() {
     const total = targets.length;
     const show = (label: string) => live && setProgress({ current: done, total, label });
     setListeners(
-      gid => live && setCurrent(gid),
+      gid => setStarted(p => ({ ...p, [gid]: true })),
       sec => show(`구글 대기 중… ${sec}초 뒤 다시 시도 (${done}/${total})`)
     );
     show(`미리보기 만드는 중 0/${total}`);
@@ -113,7 +113,7 @@ export default function WLPEPage() {
       done++;
       if (done < total) return show(`미리보기 만드는 중 ${done}/${total}`);
       show("미리보기 완료!");
-      setTimeout(() => live && setProgress(null), 1500);
+      setTimeout(() => live && setProgress(p => (p?.label === "미리보기 완료!" ? null : p)), 1500);
     }));
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -206,7 +206,7 @@ export default function WLPEPage() {
               ) : (
                 <button onClick={() => loadPreview(t)} disabled={prevLoading[t.gid]}
                   className="w-full bg-gray-600 hover:bg-gray-500 rounded py-2 text-sm disabled:opacity-40">
-                  {prevLoading[t.gid] ? (isNew() && current !== t.gid ? "대기 중..." : "생성 중...") : "🖼️ 미리보기"}
+                  {prevLoading[t.gid] ? (isNew() && !started[t.gid] ? "대기 중..." : "생성 중...") : "🖼️ 미리보기"}
                 </button>
               )}
             </div>
