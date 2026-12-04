@@ -40,7 +40,7 @@ export default function WLPEPage() {
     setLoading(true); setError("");
     setProgress({ current: 0, total: 1, label: "시트 목록 조회 중..." });
     try {
-      const res = await fetch(`/api/sheets?action=list`);
+      const res = await fetch(`${API}/sheets`);
       const data = await res.json();
       setSheets(data.sheets);
       setWeeks(data.weeks);
@@ -54,8 +54,8 @@ export default function WLPEPage() {
   const loadPreview = async (t: Target) => {
     setPrevLoading(p => ({ ...p, [t.gid]: true }));
     try {
-      const q = new URLSearchParams({ action: "export", gid: t.gid, name: t.name });
-      const res = await fetch(`/api/sheets?${q}`);
+      const q = new URLSearchParams({ gid: t.gid });
+      const res = await fetch(`${API}/export?${q}`);
       const blob = await res.blob();
       setPreviews(p => ({ ...p, [t.gid]: URL.createObjectURL(blob) }));
     } catch (e: any) { setError(e.message); }
