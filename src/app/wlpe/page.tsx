@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { fetchJpg as fetchJpgNew, getPdf } from "./toJpg";
+import { fetchJpg as fetchJpgNew } from "./toJpg";
 
 const API = "https://firstedukitseries.onrender.com";
 const isNew = () => typeof window !== "undefined" && new URLSearchParams(location.search).has("new");
@@ -96,10 +96,11 @@ export default function WLPEPage() {
 
   const targets = getTargets(sheets, week, grades);
 
-  // 주차를 고르면 그 반들 PDF를 미리 받아둠
+  // 주차를 고르면 그 반들 미리보기를 바로 만들어 띄움
   const targetKey = targets.map(t => t.gid).join(",");
   useEffect(() => {
-    if (isNew()) targetKey.split(",").filter(Boolean).forEach(g => getPdf(g).catch(() => {}));
+    if (isNew()) targets.forEach(t => loadPreview(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey]);
 
   // 저장할 때만 300DPI로 만듦
