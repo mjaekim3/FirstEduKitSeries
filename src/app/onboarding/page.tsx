@@ -108,7 +108,7 @@ export default function Onboarding() {
                 </div>
               ) : (<>
                 <div className="flex gap-2">
-                  <input className={input} value={q} onChange={e => setQ(e.target.value)} placeholder="학교 이름 입력 후 엔터 (예: 한빛중)"
+                  <input className={input} value={q} onChange={e => setQ(e.target.value)} placeholder="학교 이름 입력 후 엔터 (예: 서이초)"
                     onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); search() } }} />
                   <button type="button" onClick={search} className="shrink-0 rounded-lg bg-gray-800 px-3 text-sm text-white">{searching ? "..." : "검색"}</button>
                 </div>
