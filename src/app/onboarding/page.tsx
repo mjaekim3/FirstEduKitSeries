@@ -71,7 +71,7 @@ export default function Onboarding() {
 
         {aff === "hifs" && <>
           <Field label="이름" need><input className={input} value={f.name} onChange={e => set("name", e.target.value)} placeholder="홍길동" /></Field>
-          <Field label="담당 (학년·과목)" need><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 2학년 담임, 체육" /></Field>
+          <Field label="담당 (학년·과목)" need><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 1학년 담임, 체육" /></Field>
         </>}
 
         {aff === "other" && <>
