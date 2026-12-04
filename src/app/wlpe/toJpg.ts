@@ -42,15 +42,33 @@ export async function pdfToJpg(pdf: ArrayBuffer, DPI = 300): Promise<Blob> {
   return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error("JPG 변환 실패"))), "image/jpeg", 0.92));
 }
 
+// 구글이 동시에 많이 받으면 거절하므로 한 번에 3개까지만 받음
+let active = 0;
+const queue: (() => void)[] = [];
+async function limited<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= 3) await new Promise<void>(r => queue.push(r));
+  active++;
+  try { return await fn(); } finally { active--; queue.shift()?.(); }
+}
+
+const isPdf = (b: ArrayBuffer) => new TextDecoder().decode(b.slice(0, 5)) === "%PDF-";
+
+async function download(gid: string): Promise<ArrayBuffer> {
+  for (let i = 0; ; i++) {
+    const r = await limited(() => fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`));
+    const b = r.ok ? await r.arrayBuffer() : null;
+    if (b && isPdf(b)) return b;
+    if (i >= 3) throw new Error(`PDF 가져오기 실패 (${r.status}) — 잠시 후 다시 눌러 주세요`);
+    await new Promise(res => setTimeout(res, 1000 * 2 ** i)); // 1초, 2초, 4초 뒤 재시도
+  }
+}
+
 // PDF는 한 번만 받아서 재사용 (미리 받아두기용)
 const cache = new Map<string, Promise<ArrayBuffer>>();
 export function getPdf(gid: string) {
   let p = cache.get(gid);
   if (!p) {
-    p = fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`).then(r => {
-      if (!r.ok) throw new Error(`PDF 가져오기 실패 (${r.status})`);
-      return r.arrayBuffer();
-    });
+    p = download(gid);
     p.catch(() => cache.delete(gid));
     cache.set(gid, p);
   }

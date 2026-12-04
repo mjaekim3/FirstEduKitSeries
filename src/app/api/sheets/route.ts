@@ -75,6 +75,7 @@ export async function GET(req: NextRequest) {
         `https://docs.google.com/spreadsheets/d/${DEFAULT_SID}/export?format=pdf&gid=${gid}&portrait=true&size=A4&scale=4&gridlines=false&r1=0&c1=0&r2=22&c2=6&fitw=true&top_margin=0.25&bottom_margin=0.00&left_margin=0.25&right_margin=0.25`,
         { headers }
       );
+      if (!res.ok) return NextResponse.json({ error: `구글 응답 ${res.status}` }, { status: res.status });
       const pdf = await res.arrayBuffer();
       return new NextResponse(pdf, {
         headers: { "Content-Type": "application/pdf" },
