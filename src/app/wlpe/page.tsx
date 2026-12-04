@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { fetchJpg as fetchJpgNew, setListeners } from "./toJpg";
+import { Rules, DEFAULT_RULES, loadRules, saveRules, applyRule, folderParts, fileName, canPickFolder, getRootFolder, writeFile } from "./saveRules";
 
 const API = "https://firstedukitseries.onrender.com";
 const isNew = () => typeof window !== "undefined" && new URLSearchParams(location.search).has("new");
@@ -35,6 +36,9 @@ export default function WLPEPage() {
   const [error, setError] = useState("");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [prevLoading, setPrevLoading] = useState<Record<string, boolean>>({});
+  const [rules, setRules] = useState<Rules>(DEFAULT_RULES);
+  useEffect(() => setRules(loadRules()), []);
+  const updateRules = (r: Rules) => { setRules(r); saveRules(r); };
   const [started, setStarted] = useState<Record<string, boolean>>({});
   const [progress, setProgress] = useState<{ current: number; total: number; label: string } | null>(null);
 
@@ -66,7 +70,40 @@ export default function WLPEPage() {
     finally { setPrevLoading(p => ({ ...p, [t.gid]: false })); }
   };
 
+  // 테스트: 규칙대로 폴더에 바로 저장 (크롬·엣지), 안 되면 ZIP 안에 같은 폴더 구조로
+  const saveAllNew = async (pickNew = false) => {
+    const ts = getTargets(sheets, week, grades);
+    if (!ts.length) return;
+    try {
+      const root = canPickFolder() ? await getRootFolder(pickNew) : null;
+      const zip = root ? null : new (await import("jszip")).default();
+      let done = 0;
+      setProgress({ current: 0, total: ts.length, label: "저장 중..." });
+      for (const t of ts) {
+        const parts = folderParts(applyRule(rules.folder, t.weekLabel, t.classKey));
+        const name = fileName(rules.file, t.weekLabel, t.classKey);
+        const blob = await fetchJpg(t.gid, 300);
+        if (root) await writeFile(root, parts, name, blob);
+        else zip!.file([...parts, name].join("/"), blob);
+        done++;
+        setProgress({ current: done, total: ts.length, label: `저장 중... (${done}/${ts.length})` });
+      }
+      if (zip) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(await zip.generateAsync({ type: "blob" }));
+        a.download = `주간계획서_${week}.zip`;
+        a.click();
+      }
+      setProgress({ current: ts.length, total: ts.length, label: root ? "폴더에 저장 완료!" : "완료!" });
+      setTimeout(() => setProgress(null), 1500);
+    } catch (e: unknown) {
+      setProgress(null);
+      if ((e as Error)?.name !== "AbortError") setError((e as Error).message); // 폴더 고르기 취소는 오류 아님
+    }
+  };
+
   const exportAll = async () => {
+    if (isNew()) return saveAllNew();
     const ts = getTargets(sheets, week, grades);
     if (!ts.length) return;
     setProgress({ current: 0, total: ts.length, label: "ZIP 생성 중..." });
@@ -181,11 +218,36 @@ export default function WLPEPage() {
         </div>
       )}
 
+      {targets.length > 0 && isNew() && (
+        <div className="mb-4 bg-gray-800 rounded-xl p-4 text-sm max-w-xl">
+          <div className="font-semibold mb-2">💾 저장 규칙 <span className="text-gray-400 font-normal">— {"{연도} {월} {주} {주차} {학년} {반}"}, 폴더 안 폴더는 / 로 구분</span></div>
+          <label className="flex items-center gap-2 mb-2">
+            <span className="w-16 text-gray-400">폴더</span>
+            <input value={rules.folder} onChange={e => updateRules({ ...rules, folder: e.target.value })}
+              className="flex-1 bg-gray-900 rounded px-2 py-1" />
+          </label>
+          <label className="flex items-center gap-2 mb-2">
+            <span className="w-16 text-gray-400">파일</span>
+            <input value={rules.file} onChange={e => updateRules({ ...rules, file: e.target.value })}
+              className="flex-1 bg-gray-900 rounded px-2 py-1" />
+          </label>
+          <div className="text-gray-400">
+            미리보기 → <span className="text-white">{[...folderParts(applyRule(rules.folder, targets[0].weekLabel, targets[0].classKey)), fileName(rules.file, targets[0].weekLabel, targets[0].classKey)].join("/")}</span>
+            <button onClick={() => updateRules(DEFAULT_RULES)} className="ml-3 underline">기본값</button>
+          </div>
+        </div>
+      )}
+
       {targets.length > 0 && (
-        <button onClick={exportAll}
-          className="mb-4 px-4 py-2 bg-green-700 hover:bg-green-600 rounded text-sm font-semibold">
-          📦 전체 JPG 저장 (ZIP)
-        </button>
+        <div className="mb-4 flex gap-2 items-center">
+          <button onClick={exportAll}
+            className="px-4 py-2 bg-green-700 hover:bg-green-600 rounded text-sm font-semibold">
+            {isNew() && canPickFolder() ? "📁 폴더에 전체 저장" : "📦 전체 JPG 저장 (ZIP)"}
+          </button>
+          {isNew() && canPickFolder() && (
+            <button onClick={() => saveAllNew(true)} className="text-sm text-gray-400 underline">저장 폴더 바꾸기</button>
+          )}
+        </div>
       )}
 
       {/* 반 카드 */}
