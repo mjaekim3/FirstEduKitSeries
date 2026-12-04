@@ -1,10 +1,9 @@
 "use client"
 import { useState } from "react"
-import { HIFS_DEPTS, HIFS_GRADES, HIFS_SUBJECTS, HIFS_DUTIES, adminOnly } from "@/lib/hifs"
+import { HIFS_DEPTS, HIFS_GRADES, HIFS_SUBJECTS, HIFS_DUTIES, adminOnly, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject } from "@/lib/hifs"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
-const POSITIONS = ["담임", "교과", "부장", "관리자", "기타"]
 const REFERRALS = ["동료 추천", "SNS", "검색", "기타"]
 
 const input = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
@@ -33,7 +32,7 @@ function Chips({ list, value, multi, onChange }: { list: string[]; value: string
 
 export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
-  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false, departments: [] as string[], grade: "", duty: "", homeroom: "", subjects: [] as string[], subjects_etc: "" })
+  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false, departments: [] as string[], grade: "", duty: "", homeroom: "", subjects: [] as string[], subjects_etc: "", teacher_type: "", teacher_type_etc: "" })
   // 학교 검색 (NEIS)
   type School = { code: string; name: string; region: string; district: string; address: string; lat: number | null; lng: number | null; phone: string; homepage: string; found: string; kind: string; source: "neis" | "kakao" }
   const [q, setQ] = useState("")
@@ -70,7 +69,7 @@ export default function Onboarding() {
 
   const submit = async () => {
     setBusy(true); setErr("")
-    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, grade: f.grade ? Number(f.grade) : null, homeroom: f.homeroom === "" ? null : f.homeroom === "담임", school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), referral: withEtc(f.referral, f.referral_etc) }) })
+    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, grade: f.grade ? Number(f.grade) : null, homeroom: f.homeroom === "" ? null : f.homeroom === "담임", school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), teacher_type: withEtc(f.teacher_type, f.teacher_type_etc), referral: withEtc(f.referral, f.referral_etc) }) })
     const d = await r.json().catch(() => ({}))
     if (r.ok) location.href = "/"
     else { setErr(d.error || "저장하지 못했어요"); setBusy(false) }
@@ -161,8 +160,18 @@ export default function Onboarding() {
             <Field label="학교급 (여러 개 가능)" need><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></Field>
             <button type="button" onClick={() => setManual(false)} className="text-xs text-gray-500 underline">← 학교 검색으로 돌아가기</button>
           </>)}
-          <Field label="담당 과목" need><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 체육" /></Field>
-          <Field label="역할" need><Chips list={POSITIONS} value={f.position} onChange={v => set("position", v)} />{etc(f.position, "position_etc")}</Field>
+          <Field label="직위" need><Chips list={RANKS} value={f.position} onChange={v => set("position", v)} />{etc(f.position, "position_etc")}</Field>
+          {isTeacherRank(f.position) && <>
+            <Field label="교원 종류" need><Chips list={TEACHER_TYPES} value={f.teacher_type} onChange={v => set("teacher_type", v)} />{etc(f.teacher_type, "teacher_type_etc")}</Field>
+            <Field label="부장" need><Chips list={["부장", "부장 아님"]} value={f.duty} onChange={v => set("duty", v)} /></Field>
+            <Field label="담임" need><Chips list={["담임", "비담임"]} value={f.homeroom} onChange={v => set("homeroom", v)} /></Field>
+          </>}
+          {needsSubject(f.position, f.teacher_type) && (
+            <Field label="담당 과목 (여러 개 가능)" need>
+              <Chips list={SUBJECTS} value={f.subjects} multi onChange={v => set("subjects", v)} />
+              {f.subjects.includes("기타") && <input className={`${input} mt-2`} value={f.subjects_etc} onChange={e => set("subjects_etc", e.target.value)} placeholder="직접 적어 주세요" />}
+            </Field>
+          )}
           <Field label="어떻게 알게 되셨어요?" need><Chips list={REFERRALS} value={f.referral} onChange={v => set("referral", v)} />{etc(f.referral, "referral_etc")}</Field>
         </>}
 
