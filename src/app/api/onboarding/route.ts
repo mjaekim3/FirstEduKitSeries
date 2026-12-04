@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { getProfile, notifyAdmin, sbHeaders, sbTable } from "@/lib/profile"
 import { School, fromKakao, neisByCode, upsertSchool } from "@/lib/schools"
-import { HIFS_DEPTS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECTS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, hifsSummary, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject, otherSummary } from "@/lib/hifs"
+import { HIFS_DEPTS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECTS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, needsDuty, hifsSummary, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject, otherSummary } from "@/lib/hifs"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
@@ -29,8 +29,10 @@ export async function POST(req: NextRequest) {
     const departments = (Array.isArray(b.departments) ? b.departments : []).filter((d: unknown) => HIFS_DEPTS.includes(d as string))
     const grades = departments.includes("학년부") ? (Array.isArray(b.grades) ? b.grades.map(Number).filter((g: number) => HIFS_GRADES.includes(g)) : []) : []
     const admin = adminOnly(departments)
-    const duty = admin ? null : HIFS_DUTIES.includes(b.duty) ? b.duty : ""
-    const homeroom_role = admin ? null : HOMEROOM_ROLES.includes(b.homeroom_role) ? b.homeroom_role : ""
+    const nd = needsDuty(departments)
+    const dutyRaw = str(b.duty, 40)
+    const duty = !nd ? null : (HIFS_DUTIES.includes(dutyRaw) && dutyRaw !== "기타") || dutyRaw.startsWith("기타: ") ? dutyRaw : ""
+    const homeroom_role = !nd ? null : HOMEROOM_ROLES.includes(b.homeroom_role) ? b.homeroom_role : ""
     const cg = Number(b.class_grade), cn = Number(b.class_no)
     const class_room = homeroom_role === "담임" || homeroom_role === "부담임" ? (HIFS_GRADES.includes(cg) && HIFS_CLASSES.includes(cn) ? `${cg}-${cn}` : "") : null
     const subjects = admin ? [] : (Array.isArray(b.subjects) ? b.subjects : [])

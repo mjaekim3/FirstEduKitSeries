@@ -17,11 +17,13 @@ export const HIFS_SUBJECT_ITEMS = [
   { v: "기타", sub: "직접 입력" },
 ]
 export const HIFS_SUBJECTS = HIFS_SUBJECT_ITEMS.map(x => x.v)
-export const HIFS_DUTIES = ["부장", "기획", "부원"]
+export const HIFS_DUTIES = ["부장", "기획", "부원", "기타"]
 export const HOMEROOM_ROLES = ["담임", "부담임", "없음"]
 // 수업·담임이 없는 부서만 고른 경우엔 직책·담임·과목을 묻지 않음
 const NO_TEACH = ["관리자", "행정실", "보건·영양"]
 export const adminOnly = (depts: string[]) => depts.length > 0 && depts.every(d => NO_TEACH.includes(d))
+// 직책·담임은 시간강사와 관리·지원만 고른 경우엔 묻지 않음
+export const needsDuty = (depts: string[]) => depts.some(d => !NO_TEACH.includes(d) && d !== "시간강사")
 
 export function hifsSummary(p: { departments: string[]; grades: number[]; duty: string | null; homeroom_role: string | null; class_room: string | null; subjects: string[] }) {
   const dept = p.departments.map(d => (d === "학년부" && p.grades.length ? `${p.grades.join(",")}학년부` : d)).join("·")

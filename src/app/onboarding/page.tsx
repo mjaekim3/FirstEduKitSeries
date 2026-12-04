@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react"
-import { HIFS_DEPT_GROUPS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECT_ITEMS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject } from "@/lib/hifs"
+import { HIFS_DEPT_GROUPS, HIFS_GRADES, HIFS_CLASSES, HIFS_SUBJECT_ITEMS, HIFS_DUTIES, HOMEROOM_ROLES, adminOnly, needsDuty, RANKS, TEACHER_TYPES, SUBJECTS, isTeacherRank, needsSubject } from "@/lib/hifs"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
@@ -50,7 +50,7 @@ function Chips({ list, value, multi, onChange }: { list: string[]; value: string
 
 export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
-  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false, departments: [] as string[], grades: [] as string[], homeroom_role: "", class_grade: "", class_no: "", grade: "", duty: "", homeroom: "", subjects: [] as string[], subjects_etc: "", teacher_type: "", teacher_type_etc: "" })
+  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false, departments: [] as string[], grades: [] as string[], homeroom_role: "", class_grade: "", class_no: "", grade: "", duty: "", homeroom: "", subjects: [] as string[], subjects_etc: "", duty_etc: "", teacher_type: "", teacher_type_etc: "" })
   // 학교 검색 (NEIS)
   type School = { code: string; name: string; region: string; district: string; address: string; lat: number | null; lng: number | null; phone: string; homepage: string; found: string; kind: string; source: "neis" | "kakao" }
   const [q, setQ] = useState("")
@@ -87,7 +87,7 @@ export default function Onboarding() {
 
   const submit = async () => {
     setBusy(true); setErr("")
-    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, grades: f.grades.map(g => parseInt(g)), homeroom: f.homeroom === "" ? null : f.homeroom === "담임", school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), teacher_type: withEtc(f.teacher_type, f.teacher_type_etc), referral: withEtc(f.referral, f.referral_etc) }) })
+    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, grades: f.grades.map(g => parseInt(g)), duty: aff === "hifs" ? withEtc(f.duty, f.duty_etc) : f.duty, homeroom: f.homeroom === "" ? null : f.homeroom === "담임", school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), teacher_type: withEtc(f.teacher_type, f.teacher_type_etc), referral: withEtc(f.referral, f.referral_etc) }) })
     const d = await r.json().catch(() => ({}))
     if (r.ok) location.href = "/"
     else { setErr(d.error || "저장하지 못했어요"); setBusy(false) }
@@ -126,7 +126,8 @@ export default function Onboarding() {
             )}
           </Field>
           {!adminOnly(f.departments) && <>
-            <Field label="직책" need><Chips list={HIFS_DUTIES} value={f.duty} onChange={v => set("duty", v)} /></Field>
+            {needsDuty(f.departments) && <>
+            <Field label="직책" need><Chips list={HIFS_DUTIES} value={f.duty} onChange={v => set("duty", v)} />{etc(f.duty, "duty_etc")}</Field>
             <Field label="담임" need>
               <Chips list={HOMEROOM_ROLES} value={f.homeroom_role} onChange={v => set("homeroom_role", v)} />
               {(f.homeroom_role === "담임" || f.homeroom_role === "부담임") && (
@@ -141,6 +142,7 @@ export default function Onboarding() {
                 </div>
               )}
             </Field>
+            </>}
             <Field label="교과목 (여러 개 가능)" need>
               <Tiles items={HIFS_SUBJECT_ITEMS} value={f.subjects} onChange={v => set("subjects", v)} cols={2} />
               {f.subjects.includes("기타") && <input className={`${input} mt-2`} value={f.subjects_etc} onChange={e => set("subjects_etc", e.target.value)} placeholder="직접 적어 주세요" />}
