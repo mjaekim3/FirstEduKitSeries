@@ -1,6 +1,4 @@
 // 브라우저에서 PDF → JPG 변환 + 아래 여백 자르기 (Render 파이썬 서버와 같은 결과)
-const DPI = 300;
-const PAD = Math.round((14 / 72) * DPI); // 아래 여백 14pt
 const DENSITY = 0.05; // 진한 픽셀이 5% 이상인 행만 내용으로 봄
 
 let pdfjs: typeof import("pdfjs-dist") | null = null;
@@ -12,9 +10,10 @@ async function lib() {
   return pdfjs;
 }
 
-export async function pdfToJpg(pdf: ArrayBuffer): Promise<Blob> {
+export async function pdfToJpg(pdf: ArrayBuffer, DPI = 300): Promise<Blob> {
+  const PAD = Math.round((14 / 72) * DPI); // 아래 여백 14pt
   const { getDocument } = await lib();
-  const task = getDocument({ data: pdf });
+  const task = getDocument({ data: pdf.slice(0) });
   const doc = await task.promise;
   const page = await doc.getPage(1);
   const vp = page.getViewport({ scale: DPI / 72 });
@@ -43,8 +42,21 @@ export async function pdfToJpg(pdf: ArrayBuffer): Promise<Blob> {
   return new Promise((ok, no) => out.toBlob(b => (b ? ok(b) : no(new Error("JPG 변환 실패"))), "image/jpeg", 0.92));
 }
 
-export async function fetchJpg(gid: string): Promise<Blob> {
-  const res = await fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`);
-  if (!res.ok) throw new Error(`PDF 가져오기 실패 (${res.status})`);
-  return pdfToJpg(await res.arrayBuffer());
+// PDF는 한 번만 받아서 재사용 (미리 받아두기용)
+const cache = new Map<string, Promise<ArrayBuffer>>();
+export function getPdf(gid: string) {
+  let p = cache.get(gid);
+  if (!p) {
+    p = fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`).then(r => {
+      if (!r.ok) throw new Error(`PDF 가져오기 실패 (${r.status})`);
+      return r.arrayBuffer();
+    });
+    p.catch(() => cache.delete(gid));
+    cache.set(gid, p);
+  }
+  return p;
+}
+
+export async function fetchJpg(gid: string, dpi = 300): Promise<Blob> {
+  return pdfToJpg(await getPdf(gid), dpi);
 }

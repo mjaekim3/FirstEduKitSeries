@@ -1,11 +1,11 @@
 "use client";
-import { useState } from "react";
-import { fetchJpg as fetchJpgNew } from "./toJpg";
+import { useState, useEffect } from "react";
+import { fetchJpg as fetchJpgNew, getPdf } from "./toJpg";
 
 const API = "https://firstedukitseries.onrender.com";
 const isNew = () => typeof window !== "undefined" && new URLSearchParams(location.search).has("new");
-const fetchJpg = async (gid: string) =>
-  isNew() ? fetchJpgNew(gid) : (await fetch(`${API}/export?gid=${encodeURIComponent(gid)}`)).blob();
+const fetchJpg = async (gid: string, dpi = 300) =>
+  isNew() ? fetchJpgNew(gid, dpi) : (await fetch(`${API}/export?gid=${encodeURIComponent(gid)}`)).blob();
 
 const SHEET_RE = /\((.+?)\)\s+(\d+-\d+)/;
 
@@ -59,7 +59,7 @@ export default function WLPEPage() {
   const loadPreview = async (t: Target) => {
     setPrevLoading(p => ({ ...p, [t.gid]: true }));
     try {
-      const blob = await fetchJpg(t.gid);
+      const blob = await fetchJpg(t.gid, 100); // 미리보기는 작게
       setPreviews(p => ({ ...p, [t.gid]: URL.createObjectURL(blob) }));
     } catch (e: any) { setError(e.message); }
     finally { setPrevLoading(p => ({ ...p, [t.gid]: false })); }
@@ -82,7 +82,7 @@ export default function WLPEPage() {
           setProgress({ current: done, total: ts.length, label: `JPG 변환 중... (${done}/${ts.length})` });
         }
       };
-      await Promise.all(isNew() ? [worker(), worker(), worker()] : [worker()]);
+      await Promise.all(Array.from({ length: isNew() ? 6 : 1 }, worker));
       setProgress({ current: ts.length, total: ts.length, label: "다운로드 준비 중..." });
       const blob = await zip.generateAsync({ type: "blob" });
       const a = document.createElement("a");
@@ -95,6 +95,25 @@ export default function WLPEPage() {
   };
 
   const targets = getTargets(sheets, week, grades);
+
+  // 주차를 고르면 그 반들 PDF를 미리 받아둠
+  const targetKey = targets.map(t => t.gid).join(",");
+  useEffect(() => {
+    if (isNew()) targetKey.split(",").filter(Boolean).forEach(g => getPdf(g).catch(() => {}));
+  }, [targetKey]);
+
+  // 저장할 때만 300DPI로 만듦
+  const saveJpg = async (t: Target) => {
+    setPrevLoading(p => ({ ...p, [t.gid]: true }));
+    try {
+      const blob = isNew() ? await fetchJpg(t.gid, 300) : await (await fetch(previews[t.gid])).blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${t.classKey}_${t.weekLabel}.jpg`;
+      a.click();
+    } catch (e: any) { setError(e.message); }
+    finally { setPrevLoading(p => ({ ...p, [t.gid]: false })); }
+  };
   const pct = progress ? Math.round((progress.current / progress.total) * 100) : 0;
 
   return (
@@ -162,10 +181,10 @@ export default function WLPEPage() {
               {previews[t.gid] ? (
                 <>
                   <img src={previews[t.gid]} alt={t.classKey} className="w-full rounded mb-2" />
-                  <a href={previews[t.gid]} download={`${t.classKey}_${t.weekLabel}.jpg`}
-                    className="block text-center bg-blue-600 hover:bg-blue-500 rounded py-1.5 text-sm">
-                    📥 JPG 저장
-                  </a>
+                  <button onClick={() => saveJpg(t)} disabled={prevLoading[t.gid]}
+                    className="block w-full text-center bg-blue-600 hover:bg-blue-500 rounded py-1.5 text-sm disabled:opacity-40">
+                    {prevLoading[t.gid] ? "저장 중..." : "📥 JPG 저장"}
+                  </button>
                 </>
               ) : (
                 <button onClick={() => loadPreview(t)} disabled={prevLoading[t.gid]}
