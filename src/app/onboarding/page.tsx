@@ -1,7 +1,7 @@
 "use client"
 import { useState } from "react"
 
-const SCHOOL_TYPES = ["공립", "사립", "국제학교", "대안학교", "학원", "기타"]
+const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
 const POSITIONS = ["담임", "교과", "부장", "관리자", "기타"]
 const REFERRALS = ["동료 추천", "SNS", "검색", "기타"]
@@ -32,7 +32,28 @@ function Chips({ list, value, multi, onChange }: { list: string[]; value: string
 
 export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
-  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", consent: false })
+  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false })
+  // 학교 검색 (NEIS)
+  type School = { code: string; name: string; region: string; found: string; kind: string; addr: string }
+  const [q, setQ] = useState("")
+  const [found, setFound] = useState<School[] | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [manual, setManual] = useState(false)
+  const [picked, setPicked] = useState<School | null>(null)
+  const search = async () => {
+    if (q.trim().length < 2) return
+    setSearching(true); setErr("")
+    const d = await fetch(`/api/schools?q=${encodeURIComponent(q.trim())}`).then(r => r.json()).catch(() => ({ error: "학교 검색에 실패했어요" }))
+    setSearching(false)
+    if (d.error) setErr(d.error); else setFound(d.schools)
+  }
+  const pick = (sc: School) => {
+    const lv = ({ 초등학교: ["초"], 중학교: ["중"], 고등학교: ["고"] } as Record<string, string[]>)[sc.kind] ?? []
+    setPicked(sc); setFound(null)
+    setF(p => ({ ...p, school: sc.name, school_code: sc.code, region: sc.region, levels: lv,
+      school_type: ["국립", "공립", "사립"].includes(sc.found) ? sc.found : "기타", school_type_etc: ["국립", "공립", "사립"].includes(sc.found) ? "" : sc.found }))
+  }
+  const unpick = () => { setPicked(null); setF(p => ({ ...p, school: "", school_code: "", region: "", levels: [], school_type: "", school_type_etc: "" })) }
   const [err, setErr] = useState("")
   const [busy, setBusy] = useState(false)
   const set = (k: string, v: unknown) => setF(p => ({ ...p, [k]: v }))
@@ -75,9 +96,40 @@ export default function Onboarding() {
         </>}
 
         {aff === "other" && <>
-          <Field label="학교 이름" need><input className={input} value={f.school} onChange={e => set("school", e.target.value)} placeholder="예: ○○중학교" /></Field>
-          <Field label="학교 유형" need><Chips list={SCHOOL_TYPES} value={f.school_type} onChange={v => set("school_type", v)} />{etc(f.school_type, "school_type_etc")}</Field>
-          <Field label="학교급 (여러 개 가능)" need><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></Field>
+          {!manual ? (
+            <Field label="학교" need>
+              {picked ? (
+                <div className="flex items-center justify-between rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-2 text-sm">
+                  <span><b>{picked.name}</b> · {picked.region} · {picked.found} · {picked.kind}</span>
+                  <button type="button" onClick={unpick} className="text-xs text-gray-500 underline">변경</button>
+                </div>
+              ) : (<>
+                <div className="flex gap-2">
+                  <input className={input} value={q} onChange={e => setQ(e.target.value)} placeholder="학교 이름 입력 후 엔터 (예: 한빛중)"
+                    onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); search() } }} />
+                  <button type="button" onClick={search} className="shrink-0 rounded-lg bg-gray-800 px-3 text-sm text-white">{searching ? "..." : "검색"}</button>
+                </div>
+                {found && (
+                  <div className="max-h-52 overflow-y-auto rounded-lg border border-gray-200">
+                    {found.length === 0 && <p className="p-3 text-sm text-gray-500">검색 결과가 없어요.</p>}
+                    {found.map(sc => (
+                      <button key={sc.code} type="button" onClick={() => pick(sc)} className="block w-full border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-gray-50">
+                        <b>{sc.name}</b> <span className="text-gray-500">· {sc.region} · {sc.found} · {sc.kind}</span>
+                        <div className="text-xs text-gray-400">{sc.addr}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button type="button" onClick={() => { setManual(true); unpick() }} className="text-xs text-gray-500 underline">목록에 없어요 (학원·국제학교 등) → 직접 입력</button>
+              </>)}
+              {picked && !f.levels.length && <div className="pt-2"><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></div>}
+            </Field>
+          ) : (<>
+            <Field label="학교 이름" need><input className={input} value={f.school} onChange={e => set("school", e.target.value)} placeholder="예: ○○어학원" /></Field>
+            <Field label="학교 유형" need><Chips list={SCHOOL_TYPES} value={f.school_type} onChange={v => set("school_type", v)} />{etc(f.school_type, "school_type_etc")}</Field>
+            <Field label="학교급 (여러 개 가능)" need><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></Field>
+            <button type="button" onClick={() => setManual(false)} className="text-xs text-gray-500 underline">← 학교 검색으로 돌아가기</button>
+          </>)}
           <Field label="담당 과목" need><input className={input} value={f.subject} onChange={e => set("subject", e.target.value)} placeholder="예: 체육" /></Field>
           <Field label="역할" need><Chips list={POSITIONS} value={f.position} onChange={v => set("position", v)} />{etc(f.position, "position_etc")}</Field>
           <Field label="어떻게 알게 되셨어요?" need><Chips list={REFERRALS} value={f.referral} onChange={v => set("referral", v)} />{etc(f.referral, "referral_etc")}</Field>
