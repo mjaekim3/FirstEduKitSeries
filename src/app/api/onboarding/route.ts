@@ -30,8 +30,10 @@ export async function POST(req: NextRequest) {
     const grades = departments.includes("학년부") ? (Array.isArray(b.grades) ? b.grades.map(Number).filter((g: number) => HIFS_GRADES.includes(g)) : []) : []
     const admin = adminOnly(departments)
     const nd = needsDuty(departments)
-    const dutyRaw = str(b.duty, 40)
-    const duty = !nd ? null : (HIFS_DUTIES.includes(dutyRaw) && dutyRaw !== "기타") || dutyRaw.startsWith("기타: ") ? dutyRaw : ""
+    // 직책은 여러 개 가능 (예: 기획 + 학과장) → "기획·학과장"으로 저장
+    const duties = (Array.isArray(b.duty) ? b.duty : [b.duty]).map((d: unknown) => str(d, 40))
+      .filter((d: string) => (HIFS_DUTIES.includes(d) && d !== "기타") || d.startsWith("기타: "))
+    const duty = !nd ? null : duties.length ? duties.join("·") : ""
     const homeroom_role = !nd ? null : HOMEROOM_ROLES.includes(b.homeroom_role) ? b.homeroom_role : ""
     const cg = Number(b.class_grade), cn = Number(b.class_no)
     const class_room = homeroom_role === "담임" || homeroom_role === "부담임" ? (HIFS_GRADES.includes(cg) && HIFS_CLASSES.includes(cn) ? `${cg}-${cn}` : "") : null

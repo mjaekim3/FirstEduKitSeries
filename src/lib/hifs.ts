@@ -17,7 +17,7 @@ export const HIFS_SUBJECT_ITEMS = [
   { v: "기타", sub: "직접 입력" },
 ]
 export const HIFS_SUBJECTS = HIFS_SUBJECT_ITEMS.map(x => x.v)
-export const HIFS_DUTIES = ["부장", "기획", "부원", "기타"]
+export const HIFS_DUTIES = ["부장", "기획", "학과장", "부원", "기타"]
 export const HOMEROOM_ROLES = ["담임", "부담임", "없음"]
 // 수업·담임이 없는 부서만 고른 경우엔 직책·담임·과목을 묻지 않음
 const NO_TEACH = ["관리자", "행정실", "보건·영양"]

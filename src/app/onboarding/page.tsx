@@ -50,7 +50,7 @@ function Chips({ list, value, multi, onChange }: { list: string[]; value: string
 
 export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
-  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false, departments: [] as string[], grades: [] as string[], homeroom_role: "", class_grade: "", class_no: "", grade: "", duty: "", homeroom: "", subjects: [] as string[], subjects_etc: "", duty_etc: "", teacher_type: "", teacher_type_etc: "" })
+  const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false, departments: [] as string[], duties: [] as string[], grades: [] as string[], homeroom_role: "", class_grade: "", class_no: "", grade: "", duty: "", homeroom: "", subjects: [] as string[], subjects_etc: "", duty_etc: "", teacher_type: "", teacher_type_etc: "" })
   // 학교 검색 (NEIS)
   type School = { code: string; name: string; region: string; district: string; address: string; lat: number | null; lng: number | null; phone: string; homepage: string; found: string; kind: string; source: "neis" | "kakao" }
   const [q, setQ] = useState("")
@@ -87,7 +87,7 @@ export default function Onboarding() {
 
   const submit = async () => {
     setBusy(true); setErr("")
-    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, grades: f.grades.map(g => parseInt(g)), duty: aff === "hifs" ? withEtc(f.duty, f.duty_etc) : f.duty, homeroom: f.homeroom === "" ? null : f.homeroom === "담임", school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), teacher_type: withEtc(f.teacher_type, f.teacher_type_etc), referral: withEtc(f.referral, f.referral_etc) }) })
+    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, grades: f.grades.map(g => parseInt(g)), duty: aff === "hifs" ? f.duties.map(d => withEtc(d, f.duty_etc)) : f.duty, homeroom: f.homeroom === "" ? null : f.homeroom === "담임", school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), teacher_type: withEtc(f.teacher_type, f.teacher_type_etc), referral: withEtc(f.referral, f.referral_etc) }) })
     const d = await r.json().catch(() => ({}))
     if (r.ok) location.href = "/"
     else { setErr(d.error || "저장하지 못했어요"); setBusy(false) }
@@ -127,7 +127,7 @@ export default function Onboarding() {
           </Field>
           {!adminOnly(f.departments) && <>
             {needsDuty(f.departments) && <>
-            <Field label="직책" need><Chips list={HIFS_DUTIES} value={f.duty} onChange={v => set("duty", v)} />{etc(f.duty, "duty_etc")}</Field>
+            <Field label="직책 (여러 개 가능)" need><Chips list={HIFS_DUTIES} value={f.duties} multi onChange={v => set("duties", v)} />{f.duties.includes("기타") && etc("기타", "duty_etc")}</Field>
             <Field label="담임" need>
               <Chips list={HOMEROOM_ROLES} value={f.homeroom_role} onChange={v => set("homeroom_role", v)} />
               {(f.homeroom_role === "담임" || f.homeroom_role === "부담임") && (
