@@ -10,8 +10,8 @@ export async function GET(req: NextRequest) {
   const [neis, kakao] = await Promise.all([searchNeis(q, key), searchKakao(q)])
   if (!neis && !kakao) return NextResponse.json({ error: "학교 검색에 실패했어요. 잠시 후 다시 해 주세요" }, { status: 502 })
   // 카카오 결과 중 NEIS와 이름이 같은 곳은 빼기 (NEIS 정보가 더 정확)
-  const names = new Set((neis ?? []).map(s => s.name))
-  return NextResponse.json({ schools: [...(neis ?? []), ...(kakao ?? []).filter(s => !names.has(s.name))], ...(kakao ? {} : { kakaoError }) })
+  const names = (neis ?? []).map(s => s.name)
+  return NextResponse.json({ schools: [...(neis ?? []), ...(kakao ?? []).filter(s => !names.some(n => s.name.startsWith(n)))], ...(kakao ? {} : { kakaoError }) })
 }
 
 type School = { code: string; name: string; region: string; found: string; kind: string; addr: string; source: "neis" | "kakao" }
@@ -38,7 +38,8 @@ async function searchKakao(q: string): Promise<School[] | null> {
     if (!r.ok) { kakaoError = `${r.status} ${(await r.text()).slice(0, 200)}`; console.error("kakao search", kakaoError); return null }
     const docs: Record<string, string>[] = (await r.json()).documents ?? []
     return docs
-      .filter(d => d.category_name?.startsWith("교육"))
+      // 학교·학원만 (교무실·행정실 같은 학교부속시설, 평생교육원 등은 제외)
+      .filter(d => { const c = d.category_name || ""; return c.startsWith("교육") && !c.includes("학교부속시설") && (c.includes("학교") || c.includes("학원")) })
       .map(d => {
         const first = (d.address_name || "").split(" ")[0]
         return { code: `kakao:${d.id}`, name: d.place_name, region: REGION[first] ?? first, found: "", kind: d.category_name.split(" > ").pop() || "", addr: d.road_address_name || d.address_name, source: "kakao" as const }
