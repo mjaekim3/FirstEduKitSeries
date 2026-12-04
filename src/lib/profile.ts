@@ -1,7 +1,8 @@
 // 사용자 소속·승인 정보 (Supabase approved_users 표, 서버에서만 사용)
 const SB_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ""
 const SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || ""
-export const sbHeaders = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }
+// 새 형식 비밀 키(sb_secret_…)와 예전 service_role 키 모두 apikey 헤더만으로 동작
+export const sbHeaders = { apikey: SB_KEY, "Content-Type": "application/json" }
 export const sbReady = () => !!(SB_URL && SB_KEY)
 export const sbTable = `${SB_URL}/rest/v1/approved_users`
 

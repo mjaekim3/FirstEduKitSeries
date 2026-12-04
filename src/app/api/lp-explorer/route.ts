@@ -8,7 +8,6 @@ const SB_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 function sbHeaders() {
   return {
     apikey: SB_SERVICE_KEY,
-    Authorization: `Bearer ${SB_SERVICE_KEY}`,
     "Content-Type": "application/json",
   };
 }
