@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { fetchJpg as fetchJpgNew } from "./toJpg";
+import { fetchJpg as fetchJpgNew, setListeners } from "./toJpg";
 
 const API = "https://firstedukitseries.onrender.com";
 const isNew = () => typeof window !== "undefined" && new URLSearchParams(location.search).has("new");
@@ -35,6 +35,7 @@ export default function WLPEPage() {
   const [error, setError] = useState("");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [prevLoading, setPrevLoading] = useState<Record<string, boolean>>({});
+  const [current, setCurrent] = useState("");
   const [progress, setProgress] = useState<{ current: number; total: number; label: string } | null>(null);
 
   const toggleGrade = (g: string) =>
@@ -99,7 +100,22 @@ export default function WLPEPage() {
   // 주차를 고르면 그 반들 미리보기를 바로 만들어 띄움
   const targetKey = targets.map(t => t.gid).join(",");
   useEffect(() => {
-    if (isNew()) targets.forEach(t => loadPreview(t));
+    if (!isNew() || !targets.length) return;
+    let live = true, done = 0;
+    const total = targets.length;
+    const show = (label: string) => live && setProgress({ current: done, total, label });
+    setListeners(
+      gid => live && setCurrent(gid),
+      sec => show(`구글 대기 중… ${sec}초 뒤 다시 시도 (${done}/${total})`)
+    );
+    show(`미리보기 만드는 중 0/${total}`);
+    targets.forEach(t => loadPreview(t).finally(() => {
+      done++;
+      if (done < total) return show(`미리보기 만드는 중 ${done}/${total}`);
+      show("미리보기 완료!");
+      setTimeout(() => live && setProgress(null), 1500);
+    }));
+    return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKey]);
 
@@ -190,7 +206,7 @@ export default function WLPEPage() {
               ) : (
                 <button onClick={() => loadPreview(t)} disabled={prevLoading[t.gid]}
                   className="w-full bg-gray-600 hover:bg-gray-500 rounded py-2 text-sm disabled:opacity-40">
-                  {prevLoading[t.gid] ? "생성 중..." : "🖼️ 미리보기"}
+                  {prevLoading[t.gid] ? (isNew() && current !== t.gid ? "대기 중..." : "생성 중...") : "🖼️ 미리보기"}
                 </button>
               )}
             </div>

@@ -53,13 +53,20 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
 
 const isPdf = (b: ArrayBuffer) => new TextDecoder().decode(b.slice(0, 5)) === "%PDF-";
 
+// 화면에 진행 상황을 알려주기 위한 연결 고리
+let onStart: (gid: string) => void = () => {};
+let onWait: (sec: number) => void = () => {};
+export function setListeners(start: typeof onStart, wait: typeof onWait) { onStart = start; onWait = wait; }
+
 async function download(gid: string): Promise<ArrayBuffer> {
   for (let i = 0; ; i++) {
-    const r = await limited(() => fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`));
+    const r = await limited(() => { onStart(gid); return fetch(`/api/sheets?action=export&gid=${encodeURIComponent(gid)}`); });
     const b = r.ok ? await r.arrayBuffer() : null;
     if (b && isPdf(b)) return b;
     if (i >= 4) throw new Error(`PDF 가져오기 실패 (${r.status}) — 1분 뒤 다시 눌러 주세요`);
-    await new Promise(res => setTimeout(res, [5, 10, 20, 30][i] * 1000)); // 구글 제한이 풀릴 때까지 기다렸다 재시도
+    const sec = [5, 10, 20, 30][i];
+    onWait(sec);
+    await new Promise(res => setTimeout(res, sec * 1000)); // 구글 제한이 풀릴 때까지 기다렸다 재시도
   }
 }
 
