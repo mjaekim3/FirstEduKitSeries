@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/auth"
 import { getProfile, notifyAdmin, sbHeaders, sbTable } from "@/lib/profile"
+import { School, fromKakao, neisByCode, upsertSchool } from "@/lib/schools"
 
 const SCHOOL_TYPES = ["국립", "공립", "사립", "국제학교", "대안학교", "학원", "기타"]
 const LEVELS = ["초", "중", "고"]
 const str = (v: unknown, max = 100) => (typeof v === "string" ? v.trim().slice(0, max) : "")
 const esc = (s: string) => s.replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!)
+
+// 카카오 학교 정보: 글자는 길이 제한, 좌표는 숫자만
+function sanitize(o: Record<string, unknown>): Partial<School> {
+  const out: Record<string, unknown> = {}
+  for (const k of ["name", "region", "district", "address", "phone", "homepage", "kind"]) out[k] = str(o[k], 200)
+  for (const k of ["lat", "lng"]) out[k] = typeof o[k] === "number" && isFinite(o[k] as number) ? o[k] : null
+  return out as Partial<School>
+}
 
 export async function POST(req: NextRequest) {
   const email = (await auth())?.user?.email
@@ -18,15 +27,21 @@ export async function POST(req: NextRequest) {
   if (b.affiliation === "hifs") {
     const name = str(b.name, 40)
     if (!name || !subject) return NextResponse.json({ error: "이름과 담당을 적어 주세요" }, { status: 400 })
-    row = { affiliation: "hifs", name, subject, school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null, school_code: null, region: null }
+    row = { affiliation: "hifs", name, subject, school: "HIFS", school_type: "대안학교", levels: null, position: null, referral: null, school_code: "HIFS", region: "경기도" }
   } else if (b.affiliation === "other") {
     const school = str(b.school), type = str(b.school_type), position = str(b.position), referral = str(b.referral)
     const levels = Array.isArray(b.levels) ? b.levels.filter((l: unknown) => LEVELS.includes(l as string)) : []
     const okType = SCHOOL_TYPES.includes(type) && type !== "기타" || type.startsWith("기타: ")
     if (!school || !okType || !levels.length || !subject || !position || !referral)
       return NextResponse.json({ error: "모든 칸을 채워 주세요 (기타는 직접 적어 주세요)" }, { status: 400 })
+    // 고른 학교 정보는 schools 표에 따로 저장 (NEIS는 서버에서 다시 조회해 검증)
+    const code = str(b.school_code, 30)
+    let sc: School | null = null
+    if (code.startsWith("kakao:") && b.school_info) sc = { ...fromKakao({}), ...sanitize(b.school_info), code, source: "kakao" }
+    else if (code) sc = await neisByCode(code)
+    if (sc) await upsertSchool(sc)
     row = { affiliation: "other", name: null, school, school_type: type, levels, subject, position, referral,
-      school_code: str(b.school_code, 20) || null, region: str(b.region, 20) || null }
+      school_code: sc?.code ?? null, region: sc?.region ?? null }
   } else return NextResponse.json({ error: "소속을 골라 주세요" }, { status: 400 })
 
   const before = await getProfile(email)

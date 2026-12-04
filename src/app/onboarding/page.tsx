@@ -34,7 +34,7 @@ export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
   const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false })
   // 학교 검색 (NEIS)
-  type School = { code: string; name: string; region: string; found: string; kind: string; addr: string; source: "neis" | "kakao" }
+  type School = { code: string; name: string; region: string; district: string; address: string; lat: number | null; lng: number | null; phone: string; homepage: string; found: string; kind: string; source: "neis" | "kakao" }
   const [q, setQ] = useState("")
   const [found, setFound] = useState<School[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -69,7 +69,7 @@ export default function Onboarding() {
 
   const submit = async () => {
     setBusy(true); setErr("")
-    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, school_type: withEtc(f.school_type, f.school_type_etc), position: withEtc(f.position, f.position_etc), referral: withEtc(f.referral, f.referral_etc) }) })
+    const r = await fetch("/api/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ affiliation: aff, ...f, school_type: withEtc(f.school_type, f.school_type_etc), school_info: picked, position: withEtc(f.position, f.position_etc), referral: withEtc(f.referral, f.referral_etc) }) })
     const d = await r.json().catch(() => ({}))
     if (r.ok) location.href = "/"
     else { setErr(d.error || "저장하지 못했어요"); setBusy(false) }
@@ -118,7 +118,7 @@ export default function Onboarding() {
                     {found.map(sc => (
                       <button key={sc.code} type="button" onClick={() => pick(sc)} className="block w-full border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-gray-50">
                         <b>{sc.name}</b> <span className="text-gray-500">· {[sc.region, sc.found, sc.kind].filter(Boolean).join(" · ")}</span>
-                        <div className="text-xs text-gray-400">{sc.addr}</div>
+                        <div className="text-xs text-gray-400">{sc.address}</div>
                       </button>
                     ))}
                   </div>
