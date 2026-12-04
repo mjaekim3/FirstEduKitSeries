@@ -34,7 +34,7 @@ export default function Onboarding() {
   const [aff, setAff] = useState<"hifs" | "other" | null>(null)
   const [f, setF] = useState({ name: "", school: "", school_type: "", levels: [] as string[], subject: "", position: "", referral: "", school_type_etc: "", position_etc: "", referral_etc: "", school_code: "", region: "", consent: false })
   // 학교 검색 (NEIS)
-  type School = { code: string; name: string; region: string; found: string; kind: string; addr: string }
+  type School = { code: string; name: string; region: string; found: string; kind: string; addr: string; source: "neis" | "kakao" }
   const [q, setQ] = useState("")
   const [found, setFound] = useState<School[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -50,8 +50,11 @@ export default function Onboarding() {
   const pick = (sc: School) => {
     const lv = ({ 초등학교: ["초"], 중학교: ["중"], 고등학교: ["고"] } as Record<string, string[]>)[sc.kind] ?? []
     setPicked(sc); setFound(null)
-    setF(p => ({ ...p, school: sc.name, school_code: sc.code, region: sc.region, levels: lv,
-      school_type: ["국립", "공립", "사립"].includes(sc.found) ? sc.found : "기타", school_type_etc: ["국립", "공립", "사립"].includes(sc.found) ? "" : sc.found }))
+    // NEIS는 설립 구분을 그대로, 카카오는 분류 이름으로 짐작 (모르면 직접 고르게 비워둠)
+    const type = sc.source === "neis"
+      ? (["국립", "공립", "사립"].includes(sc.found) ? sc.found : "")
+      : ["대안학교", "국제학교", "학원"].find(t => sc.kind.includes(t) || (t === "학원" && sc.kind.includes("학원"))) ?? ""
+    setF(p => ({ ...p, school: sc.name, school_code: sc.code, region: sc.region, levels: lv, school_type: type, school_type_etc: "" }))
   }
   const unpick = () => { setPicked(null); setF(p => ({ ...p, school: "", school_code: "", region: "", levels: [], school_type: "", school_type_etc: "" })) }
   const [err, setErr] = useState("")
@@ -100,7 +103,7 @@ export default function Onboarding() {
             <Field label="학교" need>
               {picked ? (
                 <div className="flex items-center justify-between rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-2 text-sm">
-                  <span><b>{picked.name}</b> · {picked.region} · {picked.found} · {picked.kind}</span>
+                  <span><b>{picked.name}</b> · {[picked.region, picked.found, picked.kind].filter(Boolean).join(" · ")}</span>
                   <button type="button" onClick={unpick} className="text-xs text-gray-500 underline">변경</button>
                 </div>
               ) : (<>
@@ -114,7 +117,7 @@ export default function Onboarding() {
                     {found.length === 0 && <p className="p-3 text-sm text-gray-500">검색 결과가 없어요.</p>}
                     {found.map(sc => (
                       <button key={sc.code} type="button" onClick={() => pick(sc)} className="block w-full border-b border-gray-100 px-3 py-2 text-left text-sm hover:bg-gray-50">
-                        <b>{sc.name}</b> <span className="text-gray-500">· {sc.region} · {sc.found} · {sc.kind}</span>
+                        <b>{sc.name}</b> <span className="text-gray-500">· {[sc.region, sc.found, sc.kind].filter(Boolean).join(" · ")}</span>
                         <div className="text-xs text-gray-400">{sc.addr}</div>
                       </button>
                     ))}
@@ -122,7 +125,18 @@ export default function Onboarding() {
                 )}
                 <button type="button" onClick={() => { setManual(true); unpick() }} className="text-xs text-gray-500 underline">목록에 없어요 (학원·국제학교 등) → 직접 입력</button>
               </>)}
-              {picked && !f.levels.length && <div className="pt-2"><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></div>}
+              {picked && (picked.source === "kakao" || !f.school_type) && (
+                <div className="space-y-1 pt-2">
+                  <div className="text-xs text-gray-500">학교 유형</div>
+                  <Chips list={SCHOOL_TYPES} value={f.school_type} onChange={v => set("school_type", v)} />{etc(f.school_type, "school_type_etc")}
+                </div>
+              )}
+              {picked && (picked.source === "kakao" || !["초등학교", "중학교", "고등학교"].includes(picked.kind)) && (
+                <div className="space-y-1 pt-2">
+                  <div className="text-xs text-gray-500">학교급 (여러 개 가능)</div>
+                  <Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} />
+                </div>
+              )}
             </Field>
           ) : (<>
             <Field label="학교 이름" need><input className={input} value={f.school} onChange={e => set("school", e.target.value)} placeholder="예: ○○어학원" /></Field>
