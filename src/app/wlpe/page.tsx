@@ -82,7 +82,7 @@ export default function WLPEPage() {
           setProgress({ current: done, total: ts.length, label: `JPG 변환 중... (${done}/${ts.length})` });
         }
       };
-      await Promise.all([worker(), worker(), worker()]);
+      await Promise.all(isNew() ? [worker(), worker(), worker()] : [worker()]);
       setProgress({ current: ts.length, total: ts.length, label: "다운로드 준비 중..." });
       const blob = await zip.generateAsync({ type: "blob" });
       const a = document.createElement("a");
