@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
   if (!neis && !kakao) return NextResponse.json({ error: "학교 검색에 실패했어요. 잠시 후 다시 해 주세요" }, { status: 502 })
   // 카카오 결과 중 NEIS와 이름이 같은 곳은 빼기 (NEIS 정보가 더 정확)
   const names = new Set((neis ?? []).map(s => s.name))
-  return NextResponse.json({ schools: [...(neis ?? []), ...(kakao ?? []).filter(s => !names.has(s.name))] })
+  return NextResponse.json({ schools: [...(neis ?? []), ...(kakao ?? []).filter(s => !names.has(s.name))], ...(kakao ? {} : { kakaoError }) })
 }
 
 type School = { code: string; name: string; region: string; found: string; kind: string; addr: string; source: "neis" | "kakao" }
@@ -27,6 +27,7 @@ async function searchNeis(q: string, key: string): Promise<School[] | null> {
 
 // 카카오 장소 검색 (NEIS에 없는 대안학교·학원·국제학교용)
 const REGION: Record<string, string> = { 서울: "서울특별시", 부산: "부산광역시", 대구: "대구광역시", 인천: "인천광역시", 광주: "광주광역시", 대전: "대전광역시", 울산: "울산광역시", 세종특별자치시: "세종특별자치시", 경기: "경기도", 강원특별자치도: "강원특별자치도", 충북: "충청북도", 충남: "충청남도", 전북특별자치도: "전북특별자치도", 전남: "전라남도", 경북: "경상북도", 경남: "경상남도", 제주특별자치도: "제주특별자치도" }
+let kakaoError = ""
 async function searchKakao(q: string): Promise<School[] | null> {
   const key = process.env.KAKAO_REST_API_KEY
   if (!key) return []
@@ -34,7 +35,7 @@ async function searchKakao(q: string): Promise<School[] | null> {
     const r = await fetch(`https://dapi.kakao.com/v2/local/search/keyword.json?size=15&query=${encodeURIComponent(q)}`, {
       headers: { Authorization: `KakaoAK ${key}` }, next: { revalidate: 86400 },
     })
-    if (!r.ok) return null
+    if (!r.ok) { kakaoError = `${r.status} ${(await r.text()).slice(0, 200)}`; console.error("kakao search", kakaoError); return null }
     const docs: Record<string, string>[] = (await r.json()).documents ?? []
     return docs
       .filter(d => d.category_name?.startsWith("교육"))
