@@ -282,3 +282,6 @@ body {
   0% { opacity: .8; transform: translate(0, 0); }
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
 }
+
+/* Tailwind 4는 버튼 커서가 기본 화살표 → 눌리는 요소는 손가락 커서로 */
+button:not(:disabled), [role="button"], summary, label:has(input[type="checkbox"]) { cursor: pointer; }

@@ -13,7 +13,7 @@ export default function LoginPage() {
         <button
           type="button"
           onClick={() => void signIn("google", { redirectTo: "/" })}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 px-4 py-3 transition hover:bg-gray-50"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 shadow-sm transition hover:-translate-y-0.5 hover:border-gray-400 hover:shadow-md active:translate-y-0 active:shadow-sm"
         >
           <svg className="h-5 w-5" viewBox="0 0 48 48" aria-hidden="true">
             <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.9 7.2v6h7.9c4.6-4.3 7.2-10.6 7.2-17.2z" />
