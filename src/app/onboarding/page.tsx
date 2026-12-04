@@ -152,7 +152,7 @@ export default function Onboarding() {
         {aff && <>
           <label className="flex items-start gap-2 text-xs text-gray-600">
             <input type="checkbox" className="mt-0.5" checked={f.consent} onChange={e => set("consent", e.target.checked)} />
-            <span>(필수) 서비스 운영·개선과 이용 통계를 위해 이메일과 위 정보를 수집하는 데 동의합니다. 탈퇴를 요청하면 지체 없이 삭제합니다.</span>
+            <span>(필수) 서비스 운영·개선과 이용 통계를 위해 이메일과 위 정보를 수집하는 데 동의합니다. 정보는 서비스 운영사(Supabase)의 해외 서버(싱가포르)에 보관되며, 탈퇴를 요청하면 지체 없이 삭제합니다.</span>
           </label>
           {err && <p className="text-sm text-red-500">{err}</p>}
           <button type="button" disabled={busy || !f.consent} onClick={submit}
