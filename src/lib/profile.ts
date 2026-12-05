@@ -23,9 +23,9 @@ export const isHifs = (p: Profile | null) => p?.affiliation === "hifs" && !!p.ap
 export const HIFS_PATHS = ["/wlpe", "/api/sheets", "/seating"]
 
 export const APPS = [
-  { href: "/wlpe", emoji: "📋", title: "Weekly Lesson Plan Export", sub: "주간 수업계획 내보내기", color: "bg-green-700 hover:bg-green-600", hifs: true },
-  { href: "/seating", emoji: "🪑", title: "Seating Chart", sub: "자리 배치 & 드래그", color: "bg-blue-700 hover:bg-blue-600", hifs: true },
-  { href: "/lp-explorer", emoji: "🏃", title: "Lesson Plan Explorer", sub: "체육 레슨플랜 조립기", color: "bg-emerald-800 hover:bg-emerald-700", hifs: false },
+  { href: "/wlpe", emoji: "📋", title: "주간계획 내보내기", sub: "Weekly Lesson Plan Export", desc: "주간학습계획 시트를 반별 이미지로", hifs: true },
+  { href: "/seating", emoji: "🪑", title: "자리 배치", sub: "Seating Chart", desc: "드래그로 자리 바꾸고 출력", hifs: true },
+  { href: "/lp-explorer", emoji: "🏃", title: "레슨플랜 조립기", sub: "Lesson Plan Explorer", desc: "체육 활동을 골라 수업 짜기", hifs: false },
 ]
 
 // 관리자에게 메일 (Resend). 실패해도 진행
