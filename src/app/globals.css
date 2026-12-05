@@ -4,8 +4,8 @@
   --background: #ffffff;
   --foreground: #171717;
   /* 강조색: 여기 두 줄만 바꾸면 소속 선택 화면 색이 다 바뀜 */
-  --accent: #059669;
-  --accent-soft: #ecfdf5;
+  --accent: #002D56; /* HUFS NAVY */
+  --accent-soft: #E8EEF5;
 }
 
 @theme inline {
