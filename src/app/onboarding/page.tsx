@@ -7,13 +7,16 @@ const LEVELS = ["초", "중", "고"]
 const REFERRALS = ["동료 추천", "SNS", "검색", "기타"]
 
 const input = "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-300 text-gray-700 hover:bg-gray-50"}`
+const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm ${on ? "border-accent bg-accent text-white" : "border-gray-300 text-gray-700 hover:bg-gray-50"}`
 
 // 렌더 바깥에 둬야 입력할 때마다 칸이 다시 만들어져 포커스가 풀리지 않음
-function Field({ label, need, children }: { label: string; need?: boolean; children: React.ReactNode }) {
+function Field({ label, need, count, children }: { label: string; need?: boolean; count?: string[]; children: React.ReactNode }) {
   return (
     <div className="space-y-2 border-t border-gray-100 pt-4">
-      <div className="text-sm font-medium text-gray-700">{label}{need && <span className="text-red-500"> *</span>}</div>
+      <div className="flex items-baseline justify-between gap-2 text-sm font-medium text-gray-700">
+        <span>{label}{need && <span className="text-red-500"> *</span>}</span>
+        {!!count?.length && <span className="text-xs font-semibold text-accent">{count.length}개 선택{count.length > 1 ? ` · ${count[0]} 외 ${count.length - 1}` : ` · ${count[0]}`}</span>}
+      </div>
       {children}
     </div>
   )
@@ -26,9 +29,9 @@ function Tiles({ items, value, onChange, cols = 3 }: { items: { v: string; sub?:
         const on = value.includes(v)
         return (
           <button key={v} type="button" onClick={() => onChange(on ? value.filter(x => x !== v) : [...value, v])}
-            className={`rounded-lg border px-3 py-2 text-left text-sm leading-tight ${on ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-gray-200 text-gray-700 hover:bg-gray-50"}`}>
-            <div className="font-medium">{v}</div>
-            {sub && <div className="text-xs text-gray-400">{sub}</div>}
+            className={`rounded-lg border px-3 py-2 text-left text-sm leading-tight ${on ? "border-accent bg-accent text-white" : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"}`}>
+            <div className="font-medium">{on && "✓ "}{v}</div>
+            {sub && <div className={`text-xs ${on ? "text-white/80" : "text-gray-400"}`}>{sub}</div>}
           </button>
         )
       })}
@@ -41,8 +44,8 @@ function Chips({ list, value, multi, onChange }: { list: string[]; value: string
     <div className="flex flex-wrap gap-2">
       {list.map(x => {
         const on = multi ? (value as string[]).includes(x) : value === x
-        return <button key={x} type="button" className={chip(on)}
-          onClick={() => onChange(multi ? (on ? (value as string[]).filter(v => v !== x) : [...(value as string[]), x]) : on ? "" : x)}>{x}</button>
+        return <button key={x} type="button" className={chip(on)} aria-pressed={on}
+          onClick={() => onChange(multi ? (on ? (value as string[]).filter(v => v !== x) : [...(value as string[]), x]) : on ? "" : x)}>{on && "✓ "}{x}</button>
       })}
     </div>
   )
@@ -104,7 +107,7 @@ export default function Onboarding() {
         <div className="grid grid-cols-2 gap-3">
           {([["hifs", "🏫 HIFS 교사", "모든 앱 (승인 후 이용)"], ["other", "📚 HIFS 외 교사", "공개 앱 바로 이용"]] as const).map(([v, t, s]) => (
             <button key={v} type="button" onClick={() => setAff(v)}
-              className={`rounded-xl border-2 p-4 text-left ${aff === v ? "border-emerald-600 bg-emerald-50" : "border-gray-200 hover:border-gray-300"}`}>
+              className={`rounded-xl border-2 p-4 text-left ${aff === v ? "border-accent bg-accent-soft" : "border-gray-200 hover:border-gray-300"}`}>
               <div className="font-semibold text-gray-800">{t}</div>
               <div className="text-xs text-gray-500">{s}</div>
             </button>
@@ -113,7 +116,7 @@ export default function Onboarding() {
 
         {aff === "hifs" && <>
           <Field label="이름" need><input className={input} value={f.name} onChange={e => set("name", e.target.value)} placeholder="홍길동" /></Field>
-          <Field label="부서 (여러 개 가능)" need>
+          <Field label="부서 (여러 개 가능)" need count={f.departments}>
             {HIFS_DEPT_GROUPS.map(g => (
               <div key={g.title}>
                 <div className="pb-1 text-xs text-gray-400">{g.title}</div>
@@ -127,7 +130,7 @@ export default function Onboarding() {
           </Field>
           {!adminOnly(f.departments) && <>
             {needsDuty(f.departments) && <>
-            <Field label="직책 (여러 개 가능)" need><Chips list={HIFS_DUTIES} value={f.duties} multi onChange={v => set("duties", v)} />{f.duties.includes("기타") && etc("기타", "duty_etc")}</Field>
+            <Field label="직책 (여러 개 가능)" need count={f.duties}><Chips list={HIFS_DUTIES} value={f.duties} multi onChange={v => set("duties", v)} />{f.duties.includes("기타") && etc("기타", "duty_etc")}</Field>
             <Field label="담임" need>
               <Chips list={HOMEROOM_ROLES} value={f.homeroom_role} onChange={v => set("homeroom_role", v)} />
               {(f.homeroom_role === "담임" || f.homeroom_role === "부담임") && (
@@ -143,7 +146,7 @@ export default function Onboarding() {
               )}
             </Field>
             </>}
-            <Field label="교과목 (여러 개 가능)" need>
+            <Field label="교과목 (여러 개 가능)" need count={f.subjects}>
               <Tiles items={HIFS_SUBJECT_ITEMS} value={f.subjects} onChange={v => set("subjects", v)} cols={2} />
               {f.subjects.includes("기타") && <input className={`${input} mt-2`} value={f.subjects_etc} onChange={e => set("subjects_etc", e.target.value)} placeholder="직접 적어 주세요" />}
             </Field>
@@ -154,7 +157,7 @@ export default function Onboarding() {
           {!manual ? (
             <Field label="학교" need>
               {picked ? (
-                <div className="flex items-center justify-between rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-2 text-sm">
+                <div className="flex items-center justify-between rounded-lg border border-accent bg-accent-soft px-3 py-2 text-sm">
                   <span><b>{picked.name}</b> · {[picked.region, picked.found, picked.kind].filter(Boolean).join(" · ")}</span>
                   <button type="button" onClick={unpick} className="text-xs text-gray-500 underline">변경</button>
                 </div>
@@ -193,7 +196,7 @@ export default function Onboarding() {
           ) : (<>
             <Field label="학교 이름" need><input className={input} value={f.school} onChange={e => set("school", e.target.value)} placeholder="예: ○○어학원" /></Field>
             <Field label="학교 유형" need><Chips list={SCHOOL_TYPES} value={f.school_type} onChange={v => set("school_type", v)} />{etc(f.school_type, "school_type_etc")}</Field>
-            <Field label="학교급 (여러 개 가능)" need><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></Field>
+            <Field label="학교급 (여러 개 가능)" need count={f.levels}><Chips list={LEVELS} value={f.levels} multi onChange={v => set("levels", v)} /></Field>
             <button type="button" onClick={() => setManual(false)} className="text-xs text-gray-500 underline">← 학교 검색으로 돌아가기</button>
           </>)}
           <Field label="직위" need><Chips list={RANKS} value={f.position} onChange={v => set("position", v)} />{etc(f.position, "position_etc")}</Field>
@@ -203,7 +206,7 @@ export default function Onboarding() {
             <Field label="담임" need><Chips list={["담임", "비담임"]} value={f.homeroom} onChange={v => set("homeroom", v)} /></Field>
           </>}
           {needsSubject(f.position, f.teacher_type) && (
-            <Field label="담당 과목 (여러 개 가능)" need>
+            <Field label="담당 과목 (여러 개 가능)" need count={f.subjects}>
               <Chips list={SUBJECTS} value={f.subjects} multi onChange={v => set("subjects", v)} />
               {f.subjects.includes("기타") && <input className={`${input} mt-2`} value={f.subjects_etc} onChange={e => set("subjects_etc", e.target.value)} placeholder="직접 적어 주세요" />}
             </Field>
@@ -218,7 +221,7 @@ export default function Onboarding() {
           </label>
           {err && <p className="text-sm text-red-500">{err}</p>}
           <button type="button" disabled={busy || !f.consent} onClick={submit}
-            className="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-40">
+            className="w-full rounded-lg bg-accent py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-40">
             {busy ? "저장 중..." : aff === "hifs" ? "승인 요청하고 시작하기" : "시작하기"}
           </button>
         </>}
