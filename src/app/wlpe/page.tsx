@@ -3,10 +3,7 @@ import { useState, useEffect } from "react";
 import { fetchJpg as fetchJpgNew, setListeners } from "./toJpg";
 import { Rules, DEFAULT_RULES, loadRules, saveRules, applyRule, folderParts, fileName, canPickFolder, getRootFolder, writeFile } from "./saveRules";
 
-const API = "https://firstedukitseries.onrender.com";
-const isNew = () => typeof window !== "undefined" && new URLSearchParams(location.search).has("new");
-const fetchJpg = async (gid: string, dpi = 300) =>
-  isNew() ? fetchJpgNew(gid, dpi) : (await fetch(`${API}/export?gid=${encodeURIComponent(gid)}`)).blob();
+const fetchJpg = fetchJpgNew;
 
 const SHEET_RE = /\((.+?)\)\s+(\d+-\d+)/;
 
@@ -50,7 +47,7 @@ export default function WLPEPage() {
     setLoading(true); setError("");
     setProgress({ current: 0, total: 1, label: "시트 목록 조회 중..." });
     try {
-      const res = await fetch(isNew() ? `/api/sheets?action=list` : `${API}/sheets`);
+      const res = await fetch(`/api/sheets?action=list`);
       const data = await res.json();
       setSheets(data.sheets);
       setWeeks(data.weeks);
@@ -102,42 +99,15 @@ export default function WLPEPage() {
     }
   };
 
-  const exportAll = async () => {
-    if (isNew()) return saveAllNew();
-    const ts = getTargets(sheets, week, grades);
-    if (!ts.length) return;
-    setProgress({ current: 0, total: ts.length, label: "ZIP 생성 중..." });
-    try {
-      const { default: JSZip } = await import("jszip");
-      const zip = new JSZip();
-      let done = 0, next = 0;
-      // 3개씩 동시에 받아서 브라우저에서 JPG로 변환
-      const worker = async () => {
-        while (next < ts.length) {
-          const t = ts[next++];
-          zip.file(`${t.classKey}_${t.weekLabel}.jpg`, await fetchJpg(t.gid));
-          done++;
-          setProgress({ current: done, total: ts.length, label: `JPG 변환 중... (${done}/${ts.length})` });
-        }
-      };
-      await Promise.all(Array.from({ length: isNew() ? 3 : 1 }, worker));
-      setProgress({ current: ts.length, total: ts.length, label: "다운로드 준비 중..." });
-      const blob = await zip.generateAsync({ type: "blob" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `주간계획서_${week}.zip`;
-      a.click();
-      setProgress({ current: ts.length, total: ts.length, label: "완료!" });
-      setTimeout(() => setProgress(null), 1500);
-    } catch (e: any) { setError(e.message); setProgress(null); }
-  };
+  const exportAll = () => saveAllNew();
+
 
   const targets = getTargets(sheets, week, grades);
 
   // 주차를 고르면 그 반들 미리보기를 바로 만들어 띄움
   const targetKey = targets.map(t => t.gid).join(",");
   useEffect(() => {
-    if (!isNew() || !targets.length) return;
+    if (!targets.length) return;
     let live = true, done = 0;
     const total = targets.length;
     const show = (label: string) => live && setProgress({ current: done, total, label });
@@ -160,7 +130,7 @@ export default function WLPEPage() {
   const saveJpg = async (t: Target) => {
     setPrevLoading(p => ({ ...p, [t.gid]: true }));
     try {
-      const blob = isNew() ? await fetchJpg(t.gid, 300) : await (await fetch(previews[t.gid])).blob();
+      const blob = await fetchJpg(t.gid, 300);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `${t.classKey}_${t.weekLabel}.jpg`;
@@ -218,7 +188,7 @@ export default function WLPEPage() {
         </div>
       )}
 
-      {targets.length > 0 && isNew() && (
+      {targets.length > 0 && (
         <div className="mb-4 bg-gray-800 rounded-xl p-4 text-sm max-w-xl">
           <div className="font-semibold mb-2">💾 저장 규칙 <span className="text-gray-400 font-normal">— {"{연도} {월} {주} {주차} {학년} {반}"}, 폴더 안 폴더는 / 로 구분</span></div>
           <label className="flex items-center gap-2 mb-2">
@@ -242,9 +212,9 @@ export default function WLPEPage() {
         <div className="mb-4 flex gap-2 items-center">
           <button onClick={exportAll}
             className="px-4 py-2 bg-green-700 hover:bg-green-600 rounded text-sm font-semibold">
-            {isNew() && canPickFolder() ? "📁 폴더에 전체 저장" : "📦 전체 JPG 저장 (ZIP)"}
+            {canPickFolder() ? "📁 폴더에 전체 저장" : "📦 전체 JPG 저장 (ZIP)"}
           </button>
-          {isNew() && canPickFolder() && (
+          {canPickFolder() && (
             <button onClick={() => saveAllNew(true)} className="text-sm text-gray-400 underline">저장 폴더 바꾸기</button>
           )}
         </div>
@@ -268,7 +238,7 @@ export default function WLPEPage() {
               ) : (
                 <button onClick={() => loadPreview(t)} disabled={prevLoading[t.gid]}
                   className="w-full bg-gray-600 hover:bg-gray-500 rounded py-2 text-sm disabled:opacity-40">
-                  {prevLoading[t.gid] ? (isNew() && !started[t.gid] ? "대기 중..." : "생성 중...") : "🖼️ 미리보기"}
+                  {prevLoading[t.gid] ? (!started[t.gid] ? "대기 중..." : "생성 중...") : "🖼️ 미리보기"}
                 </button>
               )}
             </div>
